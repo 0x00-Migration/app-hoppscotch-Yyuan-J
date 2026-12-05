@@ -49,7 +49,7 @@ const ownBackend = (target) => {
 	return [`http://127.0.0.1:${port}${path}`];
 };
 
-const relay = async (spec, formBody) => {
+export const relay = async (spec, formBody) => {
 	const target = new URL(spec.url);
 	for (const [key, value] of Object.entries(spec.params || {})) target.searchParams.append(key, value);
 	const headers = new Headers();

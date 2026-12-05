@@ -15,8 +15,148 @@
   "size": [1280, 820],
   // Two windows of the app share the signed-in account and see each other's changes.
   "multiple": true,
-  "capabilities": {},
-  "optional": [],
+  // fs: the toolbox saves exported collections in Downloads (acde:fs).
+  "capabilities": { "fs": { "roots": ["downloads"] } },
+  // What the system agent can do in the app (src/page/actions.js): each does what the same
+  // thing does in the window, through the same backend, so the open window shows the result
+  // by its live sync. "team" is the name (or id) of a team workspace; without it the
+  // action works in the personal workspace.
+  "actions": [
+    {
+      "name": "send_request",
+      "description": "Send an HTTP request (through the app's relay, so CORS does not apply) and return its status, headers and body. The request is also put in the history.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], "description": "Default GET" },
+          "url": { "type": "string", "description": "A full http(s) URL. http://acde.local/backend/dopame/echo is the app's own echo endpoint (?status=404, ?delay=500)." },
+          "headers": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Header names and values" },
+          "body": { "description": "The body: text, or an object/array that is sent as JSON" },
+          "contentType": { "type": "string", "description": "Content-Type of the body; JSON is detected when it is left out" },
+          "saveToHistory": { "type": "boolean", "description": "Put the request in the history (default true)" }
+        },
+        "required": ["url"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_collection",
+      "description": "Create a collection (a folder of requests), at the top level or inside another collection.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "parent": { "type": "string", "description": "A collection's name, path (Shop/Orders) or id to create it in" },
+          "team": { "type": "string", "description": "A team workspace's name or id (default: personal)" }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "save_request",
+      "description": "Save a request (method, URL, headers, body) in a collection.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "collection": { "type": "string", "description": "A collection's name, path (Shop/Orders) or id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] },
+          "url": { "type": "string" },
+          "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+          "body": { "description": "Text, or an object/array saved as JSON" },
+          "contentType": { "type": "string" },
+          "team": { "type": "string" }
+        },
+        "required": ["collection", "name", "url"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_collections",
+      "description": "The collections of the workspace as a tree, with each collection's saved requests (name, method, URL, headers, body), and their counts.",
+      "inputSchema": { "type": "object", "properties": { "team": { "type": "string" } }, "additionalProperties": false },
+      "annotations": { "readOnly": true }
+    },
+    {
+      "name": "create_environment",
+      "description": "Create an environment with variables (used in requests as <<name>>).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "variables": {
+            "description": "An object {name: value}, or a list of {key, value, secret?}",
+            "oneOf": [
+              { "type": "object", "additionalProperties": { "type": "string" } },
+              { "type": "array", "items": { "type": "object", "properties": { "key": { "type": "string" }, "value": { "type": "string" }, "secret": { "type": "boolean" } }, "required": ["key"] } }
+            ]
+          },
+          "team": { "type": "string" }
+        },
+        "required": ["name", "variables"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_environments",
+      "description": "The environments of the workspace with their variables.",
+      "inputSchema": { "type": "object", "properties": { "team": { "type": "string" } }, "additionalProperties": false },
+      "annotations": { "readOnly": true }
+    },
+    {
+      "name": "list_workspaces",
+      "description": "The personal workspace and the teams, and which workspace the window shows.",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "annotations": { "readOnly": true }
+    },
+    {
+      "name": "create_team",
+      "description": "Create a team workspace (you are its owner).",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 100 } },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "switch_workspace",
+      "description": "Make the window show a workspace: 'personal' or a team's name.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "name": { "type": "string", "description": "personal, or a team's name" } },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_mock_server",
+      "description": "Create a mock server for a collection: it answers requests with the examples saved in the collection and logs every call. Returns its URL.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "collection": { "type": "string", "description": "A collection's name, path or id" },
+          "delayInMs": { "type": "integer", "minimum": 0, "maximum": 30000, "description": "Wait this long before every answer (default 0)" },
+          "isPublic": { "type": "boolean", "description": "Default true" },
+          "team": { "type": "string" }
+        },
+        "required": ["name", "collection"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_history",
+      "description": "The latest requests sent from the window or by send_request: method, URL, status, duration and time, newest first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "limit": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Default 20" } },
+        "additionalProperties": false
+      },
+      "annotations": { "readOnly": true }
+    }
+  ],  "optional": [],
   "services": [],
   "requests": [],
   "schemes": [],

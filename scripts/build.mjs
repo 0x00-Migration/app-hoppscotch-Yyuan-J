@@ -2,7 +2,8 @@
 //
 //   bun scripts/build.mjs
 //
-//   web/                          the web app (packages/hoppscotch-selfhost-web), the app's page
+//   web/                          the web app (packages/hoppscotch-selfhost-web), the app's page,
+//                                 plus dopame-wait/-actions/-toolbox.js from src/page/
 //   backend/hoppscotch-backend.js the NestJS backend, bundled for Bun (scripts/bundle-backend.mjs)
 //   backend/node_modules/         what cannot be bundled: argon2 (a native module with a
 //                                 prebuilt binary per platform) and PGlite (WebAssembly)
@@ -97,6 +98,14 @@ cpSync(join(root, "src", "page", "wait-for-backend.js"), join(web, "dopame-wait.
 const page = readFileSync(join(web, "index.html"), "utf8");
 const entry = /<script type="module" crossorigin src="(\/assets\/index-[^"]+\.js)"><\/script>/;
 if (!entry.test(page)) throw new Error("web/index.html: the web app's module script was not found");
-writeFileSync(join(web, "index.html"), page.replace(entry, '<script src="/dopame-wait.js" data-entry="$1"></script>'));
+// The agent's actions (src/page/actions.js) and the toolbox (src/page/toolbox.js): two more
+// module scripts of the page; acdev bundles them and keeps their acde:* imports external.
+cpSync(join(root, "src", "page", "actions.js"), join(web, "dopame-actions.js"));
+cpSync(join(root, "src", "page", "toolbox.js"), join(web, "dopame-toolbox.js"));
+const scripts = '<script type="module" src="/dopame-actions.js"></script><script type="module" src="/dopame-toolbox.js"></script>';
+writeFileSync(
+	join(web, "index.html"),
+	page.replace(entry, '<script src="/dopame-wait.js" data-entry="$1"></script>').replace("</head>", `${scripts}</head>`),
+);
 mkdirSync(join(root, "backend"), { recursive: true });
 console.log(`built from Hoppscotch ${commit.slice(0, 7)} with ${patches.length} patches`);

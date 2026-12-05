@@ -19,6 +19,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startDatabase } from "./db.js";
 import { handleProxy } from "./proxy.js";
+import { handleTools, startTools } from "./tools.js";
 
 const here = import.meta.dir ?? dirname(fileURLToPath(import.meta.url));
 // In the project this file is src/server.js; in the package backend/src/server.js, with
@@ -41,6 +42,7 @@ const { connect, migrations } = await startDatabase({
 	dataDir: join(data, "pgdata"),
 	migrationsDir: join(root, "migrations"),
 });
+startTools(data);
 globalThis.__dopamePgStream = () => connect();
 console.log(`[hoppscotch] database ready (${migrations.total} migrations, ${migrations.applied.length} applied now)`);
 // 2. The backend's configuration: upstream reads it from the environment (.env.example).
@@ -81,6 +83,11 @@ http.Server.prototype.emit = function (event, request, ...rest) {
 			}
 			if (event === "request" && /^\/proxy\/?(\?|$)/.test(request.url)) {
 				handleProxy(request, rest[0]);
+				return true;
+			}
+			// The toolbox's echo endpoint and monitors (src/tools.js).
+			if (event === "request" && /^\/dopame\//.test(request.url)) {
+				handleTools(request, rest[0]);
 				return true;
 			}
 		} else if (event === "request") {
