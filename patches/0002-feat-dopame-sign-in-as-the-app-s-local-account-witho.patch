@@ -1,7 +1,7 @@
 From 08cb2fc98c43da007592256c5c70b8d0e1151027 Mon Sep 17 00:00:00 2001
 From: Yyuan-J <364863334+Yyuan-J@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 14:37:01 +0800
-Subject: [PATCH 2/3] feat(dopame): sign in as the app's local account, without
+Subject: [PATCH 2/5] feat(dopame): sign in as the app's local account, without
  e-mail or OAuth
 
 ---

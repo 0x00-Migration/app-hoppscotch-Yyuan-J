@@ -145386,6 +145386,9 @@ var require_gql_user_decorator = __commonJS(function(exports2) {
   var common_1 = require_common();
   var graphql_1 = require_dist10();
   exports2.GqlUser = (0, common_1.createParamDecorator)((data, context) => {
+    if (context.getType() === "http") {
+      return context.switchToHttp().getRequest().user;
+    }
     const ctx = graphql_1.GqlExecutionContext.create(context);
     const { req, headers } = ctx.getContext();
     return headers ? headers.user : req.user;

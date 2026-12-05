@@ -1,7 +1,7 @@
 From dafdd478717715c765731bb828b5d49bb6f19e60 Mon Sep 17 00:00:00 2001
 From: Yyuan-J <364863334+Yyuan-J@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 14:47:42 +0800
-Subject: [PATCH 3/3] feat(dopame): connect to the database through a stream
+Subject: [PATCH 3/5] feat(dopame): connect to the database through a stream
  the app's launcher provides
 
 ---
