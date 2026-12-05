@@ -80,6 +80,7 @@ const css = `
 #dopame-toolbox input:focus, #dopame-toolbox select:focus, #dopame-toolbox textarea:focus { outline: none; border-color: var(--accent-color, #6366f1); }
 #dopame-toolbox input[readonly] { font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
 #dopame-toolbox .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+#dopame-toolbox .row.three { grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr); }
 #dopame-toolbox .row.method { grid-template-columns: 112px minmax(0, 1fr); }
 #dopame-toolbox .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #dopame-toolbox .act { min-height: 34px; padding: 4px 14px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.25;
@@ -137,6 +138,7 @@ const field = (label, control) => h("label", {}, label, control);
 // ---- 1. local echo -----------------------------------------------------------------------
 
 const echoPage = () => {
+	const method = h("select", { id: "echo-method" }, ...["GET", "POST", "PUT", "PATCH", "DELETE"].map((m) => h("option", { value: m }, m)));
 	const status = h("select", { id: "echo-status" }, ...[200, 201, 400, 401, 404, 429, 500, 503].map((s) => h("option", { value: s }, String(s))));
 	const delay = h("input", { id: "echo-delay", type: "number", min: 0, max: 10000, value: 0 });
 	const message = h("p", { class: "status", "aria-live": "polite" });
@@ -156,7 +158,7 @@ const echoPage = () => {
 		{ class: "page" },
 		note("本机的测试地址：收到什么请求就原样返回，不用联网。把它填进请求栏即可。", "A test URL on this computer: it answers with the request it got, offline."),
 		shown,
-		h("div", { class: "row" }, field(one("返回状态码", "Status"), status), field(one("延迟(毫秒)", "Delay (ms)"), delay)),
+		h("div", { class: "row three" }, field(one("方法", "Method"), method), field(one("返回状态码", "Status"), status), field(one("延迟(毫秒)", "Delay (ms)"), delay)),
 		h("div", { class: "actions" },
 			button("复制地址", "Copy URL", async () => {
 				try { await navigator.clipboard.writeText(url()); message.textContent = "已复制 Copied"; } catch { shown.select(); message.textContent = "请按 Ctrl+C 复制 Press Ctrl+C to copy"; }
@@ -173,7 +175,9 @@ const echoPage = () => {
 			button("试一下", "Try it", async () => {
 				message.textContent = "发送中… Sending…";
 				try {
-					const r = await (await hook()).send({ method: "POST", url: url(), headers: { "content-type": "application/json" }, body: { hello: "dopame" } });
+					// a GET unless another method is picked; the others carry a small JSON body
+					const withBody = method.value !== "GET";
+					const r = await (await hook()).send({ method: method.value, url: url(), headers: withBody ? { "content-type": "application/json" } : {}, body: withBody ? { hello: "dopame" } : undefined });
 					message.textContent = `${r.status} ${r.statusText} · ${r.durationMs} ms`;
 					out.textContent = pretty(r.body) || "(empty)";
 				} catch (error) { message.textContent = String(error.message || error); }

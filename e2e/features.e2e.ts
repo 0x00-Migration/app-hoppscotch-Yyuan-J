@@ -16,17 +16,24 @@ const openToolbox = async (app: AppWindow, tab: RegExp) => {
 test('1. local echo: a test endpoint on this computer, used from the request bar', async ({ app }) => {
   await signIn(app!)
   await openToolbox(app!, /Echo/)
-  // "Try it" sends a request to the endpoint and shows what came back.
-  await app!.getByRole('button', { name: /^试一下 Try it$/ }).click()
+  // "Try it" sends a GET unless another method is picked, and the echo reports the method
+  // and the full address as the caller used it (not the path after the backend's prefix).
+  const echoed = async () => JSON.parse((await app!.evaluate<string>(`document.querySelector('#dopame-toolbox pre').textContent`)) || 'null')
+  await app!.getByRole('button', { name: /^\u8BD5\u4E00\u4E0B Try it$/ }).click()
   await expect(app!.getByText(/200 OK/).first()).toBeVisible({ timeout: 20000 })
-  const shown = () => app!.evaluate<string>(`document.querySelector('#dopame-toolbox pre').textContent`)
-  await expect.poll(async () => JSON.parse((await shown()) || 'null')?.json, { timeout: 10000 }).toEqual({ hello: 'dopame' })
-
+  await expect.poll(async () => (await echoed())?.url, { timeout: 10000 }).toBe('/backend/dopame/echo')
+  expect(await echoed()).toMatchObject({ method: 'GET', path: '/backend/dopame/echo', url: '/backend/dopame/echo', query: {} })
+  await app!.locator('#echo-method').selectOption('POST')
+  await app!.getByRole('button', { name: /^\u8BD5\u4E00\u4E0B Try it$/ }).click()
+  await expect.poll(async () => (await echoed())?.method, { timeout: 10000 }).toBe('POST')
+  expect(await echoed()).toMatchObject({ path: '/backend/dopame/echo', json: { hello: 'dopame' } })
+  await app!.locator('#echo-method').selectOption('GET')
   // A status other than 200 makes the address a test of how the client handles errors.
   await app!.locator('#echo-status').selectOption('404')
   await expect(app!.getByRole('textbox', { name: /Echo URL/ })).toHaveValue(`${ECHO}?status=404`)
-  await app!.getByRole('button', { name: /^试一下 Try it$/ }).click()
-  await expect(app!.getByText(/404/).first()).toBeVisible({ timeout: 20000 })
+  await app!.getByRole('button', { name: /^\u8BD5\u4E00\u4E0B Try it$/ }).click()
+  await expect(app!.getByText(/404 Not Found/).first()).toBeVisible({ timeout: 20000 })
+  expect(await echoed()).toMatchObject({ method: 'GET', path: '/backend/dopame/echo', url: '/backend/dopame/echo?status=404', query: { status: '404' } })
 
   // "Use in request bar" puts the address in Hoppscotch's own URL bar; Send then gets the 404.
   await app!.getByRole('button', { name: /Use in request bar/ }).click()

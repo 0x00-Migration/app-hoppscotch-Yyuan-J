@@ -74,6 +74,8 @@ const emit = http.Server.prototype.emit;
 http.Server.prototype.emit = function (event, request, ...rest) {
 	if ((event === "request" || event === "upgrade") && request?.url) {
 		if (request.url === "/backend" || request.url.startsWith("/backend/") || request.url.startsWith("/backend?")) {
+			// the echo (src/tools.js) reports the address as the caller used it
+			request.dopameOriginalUrl = request.url;
 			request.url = request.url.slice("/backend".length) || "/";
 			// The page asks this before it starts the web app (src/page/wait-for-backend.js).
 			if (event === "request" && request.url === "/__ready") {

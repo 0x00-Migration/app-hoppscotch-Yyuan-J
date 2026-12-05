@@ -59,7 +59,9 @@ const echo = async (request, response, url) => {
 	if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
 	const answer = {
 		method: request.method,
-		path: url.pathname.replace(/^\/dopame\/echo/, "") || "/",
+		// what the caller asked for, before the /backend prefix was taken off
+		url: request.dopameOriginalUrl || `/backend${request.url}`,
+		path: new URL(request.dopameOriginalUrl || `/backend${request.url}`, "http://acde.local").pathname,
 		query,
 		headers: request.headers,
 		body: text,
