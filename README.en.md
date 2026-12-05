@@ -30,7 +30,7 @@ How it is used:
 
 - "Collections" on the left: make collections and save requests; type the address in the middle and press "Send"; read the response on the right.
 - The workspace menu at the top left makes teams; a team has its own collections and environments.
-- "🧰 工具箱 Toolbox" at the bottom right holds the four features this app adds (see "New features").
+- "工具箱 Toolbox" at the bottom right holds the four features this app adds (see "New features").
 - The system agent in Dopame can use the app too, through 11 actions (see "Agent actions").
 
 ## The five core functions and how to check them
@@ -53,7 +53,7 @@ How it is used:
 
 ## New features (four)
 
-All four are in the "🧰 工具箱 Toolbox" panel at the bottom right. The labels are Chinese and English side by side, so they read the same in any window language. Each has a UI and its own end-to-end test (`e2e/features.e2e.ts`).
+All four are in the "工具箱 Toolbox" panel at the bottom right. The labels are Chinese and English side by side, so they read the same in any window language. Each has a UI and its own end-to-end test (`e2e/features.e2e.ts`).
 
 Why these: they fill gaps that matter most on Dopame, which is local, offline, and has no address bar. A test endpoint needed the internet (echo.hoppscotch.io), a backup needed the browser's downloads, and there was no repeat sending or scheduled checking. All four use only this app's backend and `acde:fs`, are safe to build in a day, and leave upstream's UI code alone (so no merge conflicts when upstream is upgraded).
 
