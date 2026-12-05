@@ -70,19 +70,21 @@ acdev install        # 装进 Dopame OS
 
 `acde.config.jsonc` 里声明了 11 个 action，页面用 `acde:actions` 回答（`src/page/actions.js`）。每个动作做的事和在窗口里做一样：通过窗口自己用的后端接口，所以窗口里立刻看到结果，不用刷新。还没登录时，action 会自己用本机账号登录。`team` 参数是团队工作区的名字或 id；不写就是个人工作区。
 
-| action | 做什么 | 参数 |
-|---|---|---|
-| `send_request` | 发一个 HTTP 请求（走应用的中转，不受 CORS 限制），返回状态码、响应头、响应体（JSON 会解析成 `json`）、耗时，并写进历史 | `url`（必填）、`method`、`headers`、`body`（文本或对象）、`contentType`、`saveToHistory` |
-| `create_collection` | 新建集合，可以建在另一个集合里 | `name`（必填）、`parent`（名字、路径 `Shop/Orders` 或 id）、`team` |
-| `save_request` | 把请求存进集合 | `collection`、`name`、`url`（必填）、`method`、`headers`、`body`、`contentType`、`team` |
-| `list_collections` | 集合的树，每个集合带它的请求（名字、方法、地址、请求头、请求体），和集合、请求的数量 | `team` |
-| `create_environment` | 新建环境和变量 | `name`、`variables`（对象 `{名字: 值}` 或 `[{key, value, secret}]`）、`team` |
-| `list_environments` | 列出环境和变量 | `team` |
-| `list_workspaces` | 个人工作区和团队，以及窗口现在显示哪个 | 无 |
-| `create_team` | 新建团队工作区 | `name` |
-| `switch_workspace` | 让窗口显示某个工作区（点工作区菜单） | `name`（`personal` 或团队名） |
-| `create_mock_server` | 给集合建 Mock 服务器，返回它的地址 | `name`、`collection`（必填）、`delayInMs`、`isPublic`、`team` |
-| `read_history` | 最近发出的请求：方法、地址、状态码、耗时、时间，新的在前 | `limit`（1 到 100，默认 20） |
+| action | 做什么 | 只读 | 会删改数据 | 参数 |
+|---|---|---|---|---|
+| `send_request` | 发一个 HTTP 请求（走应用的中转，不受 CORS 限制），返回状态码、响应头、响应体（JSON 会解析成 `json`）、耗时，并写进历史 | 否 | 否 | `url`（必填）、`method`、`headers`、`body`（文本或对象）、`contentType`、`saveToHistory` |
+| `create_collection` | 新建集合，可以建在另一个集合里 | 否 | 否 | `name`（必填）、`parent`（名字、路径 `Shop/Orders` 或 id）、`team` |
+| `save_request` | 把请求存进集合 | 否 | 否 | `collection`、`name`、`url`（必填）、`method`、`headers`、`body`、`contentType`、`team` |
+| `list_collections` | 集合的树，每个集合带它的请求（名字、方法、地址、请求头、请求体），和集合、请求的数量 | 是 | 否 | `team` |
+| `create_environment` | 新建环境和变量 | 否 | 否 | `name`、`variables`（对象 `{名字: 值}` 或 `[{key, value, secret}]`）、`team` |
+| `list_environments` | 列出环境和变量 | 是 | 否 | `team` |
+| `list_workspaces` | 个人工作区和团队，以及窗口现在显示哪个 | 是 | 否 | 无 |
+| `create_team` | 新建团队工作区 | 否 | 否 | `name` |
+| `switch_workspace` | 让窗口显示某个工作区（点工作区菜单） | 否 | 否 | `name`（`personal` 或团队名） |
+| `create_mock_server` | 给集合建 Mock 服务器，返回它的地址 | 否 | 否 | `name`、`collection`（必填）、`delayInMs`、`isPublic`、`team` |
+| `read_history` | 最近发出的请求：方法、地址、状态码、耗时、时间，新的在前 | 是 | 否 | `limit`（1 到 100，默认 20） |
+
+这 11 个 action 都不会删改已有的数据：新建类的只新增（`save_request` 同名也是再存一份，不覆盖），`send_request` 只多写一条历史，`switch_workspace` 只换窗口显示的工作区。所以没有 action 带 `"destructive": true`，都直接执行；带这个标记（「会删改数据：是」）的 action，Dopame 会先弹出系统确认框，由用户确认后才执行（FAQ Q22）。
 
 名字对不上时返回 `invalid_args`，并列出有哪些可选（例如 `no collection Nope: must be one of ...`）。界面上的按钮、输入框、菜单项和标签页都有名字，总管也可以直接点界面操作。
 

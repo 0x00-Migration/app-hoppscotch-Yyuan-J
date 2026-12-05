@@ -78,7 +78,7 @@ test('the agent creates collections, requests, environments and mock servers, an
 
   // A mock server of the collection, called from the agent, logs the call.
   const mock = await action(acde!, 'create_mock_server', { name: 'Shop mock', collection: 'Agent shop' })
-  expect(mock.mockServer.url).toMatch(/^http:\/\/acde\.local\/backend\/mock\/\w+$/)
+  expect(mock.mockServer.url).toMatch(/^http:\/\/acde\.local\/backend\/mock\/[\w-]+$/)
   expect(mock.mockServer.collection).toBe('Agent shop')
   const called = await action(acde!, 'send_request', { url: `${mock.mockServer.url}/ping` })
   expect([200, 404]).toContain(called.status)

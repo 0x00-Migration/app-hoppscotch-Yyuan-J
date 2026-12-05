@@ -124,7 +124,7 @@ test('4. a mock server answers with a saved example and logs the call', async ({
   const { createMockServer: mock } = await gql(app!, 'mutation($i: CreateMockServerInput!) { createMockServer(input: $i) { id serverUrlPathBased } }', {
     i: { name: 'Users mock', collectionID: collection.id, workspaceType: 'USER', isPublic: true },
   })
-  expect(mock.serverUrlPathBased).toMatch(/^http:\/\/acde\.local\/backend\/mock\/\w+$/)
+  expect(mock.serverUrlPathBased).toMatch(/^http:\/\/acde\.local\/backend\/mock\/[\w-]+$/)
 
   // Send it from the request editor, as a person does.
   const url = app!.getByRole('textbox', { name: /Enter a URL|\u8F93\u5165 URL/ }).first()

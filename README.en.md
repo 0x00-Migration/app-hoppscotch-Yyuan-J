@@ -70,19 +70,21 @@ Why these: they fill gaps that matter most on Dopame, which is local, offline, a
 
 `acde.config.jsonc` declares 11 actions, which the page answers through `acde:actions` (`src/page/actions.js`). Each does what the same thing does in the window, through the backend interfaces the window itself uses, so the open window shows the result at once without a reload. When nobody has signed in yet, an action signs in as the local account itself. `team` is the name or id of a team workspace; without it the action works in the personal workspace.
 
-| action | What it does | Parameters |
-|---|---|---|
-| `send_request` | Sends an HTTP request (through the app's relay, so CORS does not apply) and returns status, headers, body (JSON is also parsed as `json`) and duration; the request is put in the history | `url` (required), `method`, `headers`, `body` (text or object), `contentType`, `saveToHistory` |
-| `create_collection` | Creates a collection, optionally inside another | `name` (required), `parent` (name, path `Shop/Orders` or id), `team` |
-| `save_request` | Saves a request in a collection | `collection`, `name`, `url` (required), `method`, `headers`, `body`, `contentType`, `team` |
-| `list_collections` | The tree of collections, each with its requests (name, method, URL, headers, body), and the counts | `team` |
-| `create_environment` | Creates an environment with variables | `name`, `variables` (an object `{name: value}` or `[{key, value, secret}]`), `team` |
-| `list_environments` | Lists the environments and their variables | `team` |
-| `list_workspaces` | The personal workspace and the teams, and which one the window shows | none |
-| `create_team` | Creates a team workspace | `name` |
-| `switch_workspace` | Makes the window show a workspace (clicks the workspace menu) | `name` (`personal` or a team's name) |
-| `create_mock_server` | Creates a mock server for a collection and returns its address | `name`, `collection` (required), `delayInMs`, `isPublic`, `team` |
-| `read_history` | The latest requests: method, URL, status, duration, time, newest first | `limit` (1 to 100, default 20) |
+| action | What it does | Read only | Changes or deletes data | Parameters |
+|---|---|---|---|---|
+| `send_request` | Sends an HTTP request (through the app's relay, so CORS does not apply) and returns status, headers, body (JSON is also parsed as `json`) and duration; the request is put in the history | no | No | `url` (required), `method`, `headers`, `body` (text or object), `contentType`, `saveToHistory` |
+| `create_collection` | Creates a collection, optionally inside another | no | No | `name` (required), `parent` (name, path `Shop/Orders` or id), `team` |
+| `save_request` | Saves a request in a collection | no | No | `collection`, `name`, `url` (required), `method`, `headers`, `body`, `contentType`, `team` |
+| `list_collections` | The tree of collections, each with its requests (name, method, URL, headers, body), and the counts | yes | No | `team` |
+| `create_environment` | Creates an environment with variables | no | No | `name`, `variables` (an object `{name: value}` or `[{key, value, secret}]`), `team` |
+| `list_environments` | Lists the environments and their variables | yes | No | `team` |
+| `list_workspaces` | The personal workspace and the teams, and which one the window shows | yes | No | none |
+| `create_team` | Creates a team workspace | no | No | `name` |
+| `switch_workspace` | Makes the window show a workspace (clicks the workspace menu) | no | No | `name` (`personal` or a team's name) |
+| `create_mock_server` | Creates a mock server for a collection and returns its address | no | No | `name`, `collection` (required), `delayInMs`, `isPublic`, `team` |
+| `read_history` | The latest requests: method, URL, status, duration, time, newest first | yes | No | `limit` (1 to 100, default 20) |
+
+None of these 11 actions changes or deletes existing data: the create actions only add (`save_request` with the same name saves another copy, nothing is overwritten), `send_request` only adds a history entry, and `switch_workspace` only changes which workspace the window shows. So no action carries `"destructive": true`; an action marked that way would stop at a system confirm dialog in Dopame before running (FAQ Q22), the others run directly.
 
 A name that does not exist is answered with `invalid_args`, listing what exists (for example `no collection Nope: must be one of ...`). Buttons, inputs, menu items and tabs in the UI have names, so the agent can also click through the UI.
 
