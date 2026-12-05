@@ -1,7 +1,7 @@
 From 258aaf2ab0d6ca064d9f5f1830b3147245784313 Mon Sep 17 00:00:00 2001
 From: Yyuan-J <364863334+Yyuan-J@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 15:15:57 +0800
-Subject: [PATCH 5/5] fix(ui): let link buttons take their name from their
+Subject: [PATCH 5/7] fix(ui): let link buttons take their name from their
  label, not 'button'
 
 ---

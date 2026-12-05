@@ -351222,7 +351222,8 @@ var require_mock_server_resolver = __commonJS(function(exports2) {
         (0, utils_1.throwErr)(result.left);
       return result.right;
     }
-    async mockServerLogs(user, mockServerID, args) {
+    async mockServerLogs(user, mockServerID, skip2, take) {
+      const args = Object.assign(new input_types_args_1.OffsetPaginationArgs, { skip: skip2, take });
       const result = await this.mockServerService.getMockServerLogs(mockServerID, user.uid, args);
       if (E.isLeft(result))
         (0, utils_1.throwErr)(result.left);
@@ -351325,9 +351326,10 @@ var require_mock_server_resolver = __commonJS(function(exports2) {
       type: () => graphql_1.ID,
       description: "ID of the mock server"
     })),
-    __param(2, (0, graphql_1.Args)()),
+    __param(2, (0, graphql_1.Args)({ name: "skip", type: () => graphql_1.Int, nullable: true, defaultValue: 0 })),
+    __param(3, (0, graphql_1.Args)({ name: "take", type: () => graphql_1.Int, nullable: true, defaultValue: 10 })),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, String, input_types_args_1.OffsetPaginationArgs]),
+    __metadata("design:paramtypes", [Object, String, Number, Number]),
     __metadata("design:returntype", Promise)
   ], MockServerResolver.prototype, "mockServerLogs", null);
   __decorate([

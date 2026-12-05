@@ -1,0 +1,28 @@
+From 37e3bb00f2116f2a79ac145547b6f45e7ef04aae Mon Sep 17 00:00:00 2001
+From: Yyuan-J <364863334+Yyuan-J@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 15:21:52 +0800
+Subject: [PATCH 6/7] feat(dopame): send requests through the app's backend
+ relay by default
+
+---
+ packages/hoppscotch-selfhost-web/src/main.ts | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/packages/hoppscotch-selfhost-web/src/main.ts b/packages/hoppscotch-selfhost-web/src/main.ts
+index 27f3b4374..64bc01c58 100644
+--- a/packages/hoppscotch-selfhost-web/src/main.ts
++++ b/packages/hoppscotch-selfhost-web/src/main.ts
+@@ -43,7 +43,9 @@ const PLATFORM_CONFIG = {
+       AgentKernelInterceptorService,
+       ExtensionKernelInterceptorService,
+     ],
+-    defaultInterceptor: "browser",
++    // Dopame OS: requests go through the app's own backend relay (PROXY_APP_URL), so CORS
++    // does not block APIs that do not allow the app's origin.
++    defaultInterceptor: "proxy",
+     menuItems: stdFooterItems,
+     supportItems: stdSupportOptionItems,
+     cookiesEnabled: false,
+-- 
+2.55.0.windows.3
+

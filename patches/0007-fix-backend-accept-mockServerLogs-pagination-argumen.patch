@@ -1,0 +1,42 @@
+From f1dd0b0dc538737b82864dc69550e5f677258ff2 Mon Sep 17 00:00:00 2001
+From: Yyuan-J <364863334+Yyuan-J@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 15:31:28 +0800
+Subject: [PATCH 7/7] fix(backend): accept mockServerLogs pagination arguments
+ so its logs can be read
+
+---
+ .../src/mock-server/mock-server.resolver.ts            | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/packages/hoppscotch-backend/src/mock-server/mock-server.resolver.ts b/packages/hoppscotch-backend/src/mock-server/mock-server.resolver.ts
+index cba6f3081..fa9e0de54 100644
+--- a/packages/hoppscotch-backend/src/mock-server/mock-server.resolver.ts
++++ b/packages/hoppscotch-backend/src/mock-server/mock-server.resolver.ts
+@@ -4,6 +4,7 @@ import {
+   Mutation,
+   Args,
+   ID,
++  Int,
+   ResolveField,
+   Parent,
+ } from '@nestjs/graphql';
+@@ -131,8 +132,15 @@ export class MockServerResolver {
+       description: 'ID of the mock server',
+     })
+     mockServerID: string,
+-    @Args() args: OffsetPaginationArgs,
++    // The pagination arguments one by one: with `@Args() args: OffsetPaginationArgs` the
++    // class also receives mockServerID, which the global ValidationPipe
++    // (forbidNonWhitelisted) then rejects, so no log could be read.
++    @Args({ name: 'skip', type: () => Int, nullable: true, defaultValue: 0 })
++    skip: number,
++    @Args({ name: 'take', type: () => Int, nullable: true, defaultValue: 10 })
++    take: number,
+   ): Promise<MockServerLog[]> {
++    const args = Object.assign(new OffsetPaginationArgs(), { skip, take });
+     const result = await this.mockServerService.getMockServerLogs(
+       mockServerID,
+       user.uid,
+-- 
+2.55.0.windows.3
+

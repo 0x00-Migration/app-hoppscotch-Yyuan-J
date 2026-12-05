@@ -1,7 +1,7 @@
 From d3c9831b9840e50586f169051c74ef9ecb00a6db Mon Sep 17 00:00:00 2001
 From: Yyuan-J <364863334+Yyuan-J@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 15:13:56 +0800
-Subject: [PATCH 4/5] fix(backend): read the user from the request on REST
+Subject: [PATCH 4/7] fix(backend): read the user from the request on REST
  routes in GqlUser
 
 ---

@@ -18,6 +18,7 @@ import { randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startDatabase } from "./db.js";
+import { handleProxy } from "./proxy.js";
 
 const here = import.meta.dir ?? dirname(fileURLToPath(import.meta.url));
 // In the project this file is src/server.js; in the package backend/src/server.js, with
@@ -58,6 +59,8 @@ Object.assign(process.env, {
 	TRUST_PROXY: "false",
 	// The app's local sign-in (patch: AuthService.signInLocal).
 	DOPAME_LOCAL_SIGN_IN: "true",
+	// The request relay (src/proxy.js), offered to the web app's Proxy interceptor.
+	PROXY_APP_URL: `${ORIGIN}/backend/proxy/`,
 	// No analytics, no update checks.
 	ALLOW_ANALYTICS_COLLECTION: "false",
 });
@@ -70,6 +73,10 @@ http.Server.prototype.emit = function (event, request, ...rest) {
 	if ((event === "request" || event === "upgrade") && request?.url) {
 		if (request.url === "/backend" || request.url.startsWith("/backend/") || request.url.startsWith("/backend?")) {
 			request.url = request.url.slice("/backend".length) || "/";
+			if (event === "request" && /^\/proxy\/?(\?|$)/.test(request.url)) {
+				handleProxy(request, rest[0]);
+				return true;
+			}
 		} else if (event === "request") {
 			const response = rest[0];
 			response.writeHead(302, { location: "/", "cache-control": "no-store" });
