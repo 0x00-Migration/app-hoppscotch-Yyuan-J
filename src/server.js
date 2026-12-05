@@ -73,6 +73,12 @@ http.Server.prototype.emit = function (event, request, ...rest) {
 	if ((event === "request" || event === "upgrade") && request?.url) {
 		if (request.url === "/backend" || request.url.startsWith("/backend/") || request.url.startsWith("/backend?")) {
 			request.url = request.url.slice("/backend".length) || "/";
+			// The page asks this before it starts the web app (src/page/wait-for-backend.js).
+			if (event === "request" && request.url === "/__ready") {
+				rest[0].writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+				rest[0].end(JSON.stringify({ ready: listening && !restarting }));
+				return true;
+			}
 			if (event === "request" && /^\/proxy\/?(\?|$)/.test(request.url)) {
 				handleProxy(request, rest[0]);
 				return true;
@@ -97,6 +103,7 @@ const bundle = join(root, "backend", "hoppscotch-backend.js");
 // runtime does the same for an app backend that exits (backend.md: it is started again,
 // up to 4 times a minute), so patch 0001 asks for this: close the app, then exit.
 let restarting = null;
+let listening = false;
 globalThis.__hoppscotchRestart = () => {
 	restarting ??= (async () => {
 		const app = await globalThis.__hoppscotchApp?.catch(() => null);
@@ -108,3 +115,6 @@ globalThis.__hoppscotchRestart = () => {
 };
 
 require(bundle);
+// The app is listening once bootstrap() (patch 0001 keeps its promise) has resolved; a
+// backend that asked to start again by then is not the one the page should start with.
+globalThis.__hoppscotchApp?.then(() => (listening = true)).catch(() => {});

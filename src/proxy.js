@@ -11,6 +11,8 @@
 //   out: { success, isBinary, status, statusText, headers, data }  (data base64 if isBinary)
 // Only the app's own windows reach this backend, so it relays only for them.
 
+import { join } from "node:path";
+
 const readBody = (request) =>
 	new Promise((resolve, reject) => {
 		const chunks = [];
@@ -31,6 +33,22 @@ const fail = (response, message) =>
 // the page and this backend, not the request to the target.
 const HOP_HEADERS = new Set(["host", "connection", "content-length", "transfer-encoding", "keep-alive", "upgrade"]);
 
+// Requests to the app's own address (a mock server's URL is http://acde.local/backend/mock/…)
+// go to this backend itself. Its listen() is the runtime's socket file, not a TCP port
+// (backend.md), so a request to acde.local or localhost from here would reach nothing:
+// send it over that socket instead (Bun's fetch `unix` option), or to the TCP port when
+// the backend runs on its own (bun src/server.js, no ACDE_APP_SOCKETS).
+const OWN_HOSTS = new Set(["acde.local", "localhost", "127.0.0.1", "[::1]"]);
+const ownBackend = (target) => {
+	if (!OWN_HOSTS.has(target.hostname)) return [target];
+	if (target.hostname !== "acde.local" && target.port && target.port !== String(process.env.PORT || 3170)) return [target];
+	const sockets = process.env.ACDE_APP_SOCKETS;
+	const port = process.env.PORT || 3170;
+	const path = `${target.pathname}${target.search}`;
+	if (sockets) return [`http://localhost${path}`, { unix: join(sockets, `${port}.sock`) }];
+	return [`http://127.0.0.1:${port}${path}`];
+};
+
 const relay = async (spec, formBody) => {
 	const target = new URL(spec.url);
 	for (const [key, value] of Object.entries(spec.params || {})) target.searchParams.append(key, value);
@@ -49,7 +67,8 @@ const relay = async (spec, formBody) => {
 	} else if (spec.data !== undefined && spec.data !== null && spec.data !== "" && method !== "GET" && method !== "HEAD") {
 		body = spec.data;
 	}
-	const reply = await fetch(target, { method, headers, body, redirect: "follow" });
+	const [url, extra] = ownBackend(target);
+	const reply = await fetch(url, { ...extra, method, headers, body, redirect: "follow" });
 	const replyHeaders = {};
 	reply.headers.forEach((value, key) => {
 		replyHeaders[key] = key in replyHeaders ? `${replyHeaders[key]}, ${value}` : value;

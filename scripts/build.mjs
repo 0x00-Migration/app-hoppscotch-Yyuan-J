@@ -92,5 +92,11 @@ const skip = /\.map$|^sw\.js$|^workbox-.*\.js$|^sitemap\.xml$|^robots\.txt$|^CNA
 rmSync(web, { recursive: true, force: true });
 cpSync(join(webDir, "dist"), web, { recursive: true, filter: (path) => !skip.test(path.split(/[\\/]/).pop()) });
 if (!existsSync(join(web, "index.html"))) throw new Error("web/index.html is missing");
+// The web app starts once the backend is ready (src/page/wait-for-backend.js).
+cpSync(join(root, "src", "page", "wait-for-backend.js"), join(web, "dopame-wait.js"));
+const page = readFileSync(join(web, "index.html"), "utf8");
+const entry = /<script type="module" crossorigin src="(\/assets\/index-[^"]+\.js)"><\/script>/;
+if (!entry.test(page)) throw new Error("web/index.html: the web app's module script was not found");
+writeFileSync(join(web, "index.html"), page.replace(entry, '<script src="/dopame-wait.js" data-entry="$1"></script>'));
 mkdirSync(join(root, "backend"), { recursive: true });
 console.log(`built from Hoppscotch ${commit.slice(0, 7)} with ${patches.length} patches`);
