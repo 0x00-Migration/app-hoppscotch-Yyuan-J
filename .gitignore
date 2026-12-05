@@ -1,3 +1,5 @@
 node_modules/
 .acde/
 .build/
+# the backend's two packages that stay files (argon2 and PGlite, copied by scripts/build.mjs) ship in the repo
+!/backend/node_modules/

@@ -1,0 +1,162 @@
+# Hoppscotch for Dopame OS
+
+[中文](README.md) | English
+
+> Status: migration finished, waiting for the organizers' review. It packages with acdev 1.2.3 (`acdev check`, `acdev build`), and the 12 end-to-end tests pass twice in a row in the real runtime (see "End-to-end tests").
+
+[Hoppscotch](https://github.com/hoppscotch/hoppscotch) (an open-source Postman) as a Dopame app: send HTTP and GraphQL requests, keep them in collections, use environment variables, make team workspaces, run mock servers, read the history. Sign-in, database and backend are inside the app, and the data stays on this computer: no network, no PostgreSQL, no Docker, no other service to install.
+
+## Upstream
+
+| Item | Value |
+|---|---|
+| Project | Hoppscotch (API client), the self-host web app `hoppscotch-selfhost-web` and the backend `hoppscotch-backend` |
+| Version | tag `2026.11.1`, commit [`f690151`](https://github.com/hoppscotch/hoppscotch/commit/f690151) |
+| Submodule | `upstream/` points at that commit, unchanged; every change is in `patches/` (0001 to 0007) |
+| License | MIT (see `LICENSE`, credited to Hoppscotch) |
+
+## Install and use
+
+```sh
+git clone --recursive https://github.com/0x00-Migration/app-hoppscotch-Yyuan-J.git
+cd app-hoppscotch-Yyuan-J
+acdev build          # makes .acde/, no network needed
+acdev install        # installs it in Dopame OS
+```
+
+Open the app, click "Login" at the top right, then "Continue on this computer". On the very first start the backend sets up the database and restarts once; the page waits until it is ready, a few seconds. The page, the backend and the database migrations are already built into `web/`, `backend/` and `migrations/`, so `acdev build` needs neither Node.js nor pnpm.
+
+How it is used:
+
+- "Collections" on the left: make collections and save requests; type the address in the middle and press "Send"; read the response on the right.
+- The workspace menu at the top left makes teams; a team has its own collections and environments.
+- "🧰 工具箱 Toolbox" at the bottom right holds the four features this app adds (see "New features").
+- The system agent in Dopame can use the app too, through 11 actions (see "Agent actions").
+
+## The five core functions and how to check them
+
+1. **Sign in on this computer; every window shares the sign-in**
+   - "Login" then "Continue on this computer". The account is `you@dopame.local`: no e-mail, no OAuth. The sign-in cookies are shared by all windows of the app.
+   - Check: open another Hoppscotch window; it is signed in without asking.
+2. **A collection and a saved request reach the other window without a refresh**
+   - Window A: "New", collection `Shop API`, save a request in it.
+   - Check: window B shows the collection and the request at once (GraphQL subscriptions over a WebSocket).
+3. **A team workspace keeps its own collections**
+   - Workspace menu at the top left, "Create new workspace", `Backend team`, make the collection `Team API` in it.
+   - Check: it is not in the personal workspace; back in the team it is there again.
+4. **A mock server answers with a saved example and logs each call**
+   - Save a response example (200, JSON) on a request of a collection, make a mock server for the collection, and take its address `http://acde.local/backend/mock/<id>`.
+   - Check: send that address plus a path from the request bar: `200 OK` and the example's body come back, and the mock server's log has the call.
+5. **History and environment variables stay after signing out and in**
+   - Send a request, make an environment `Staging` (variable `baseUrl`), sign out, then "Continue on this computer" again.
+   - Check: "History" has the request, "Environments" has `Staging` with its variable.
+
+## New features (four)
+
+All four are in the "🧰 工具箱 Toolbox" panel at the bottom right. The labels are Chinese and English side by side, so they read the same in any window language. Each has a UI and its own end-to-end test (`e2e/features.e2e.ts`).
+
+Why these: they fill gaps that matter most on Dopame, which is local, offline, and has no address bar. A test endpoint needed the internet (echo.hoppscotch.io), a backup needed the browser's downloads, and there was no repeat sending or scheduled checking. All four use only this app's backend and `acde:fs`, are safe to build in a day, and leave upstream's UI code alone (so no merge conflicts when upstream is upgraded).
+
+1. **Local echo (本地回显)**: the backend serves `http://acde.local/backend/dopame/echo`, which answers with the method, path, query, headers and body it received. `?status=404` makes it answer with that status, `?delay=500` makes it wait. It works offline. The panel has a status and delay choice, "Copy URL", "Use in request bar" (types the address into Hoppscotch's own URL bar) and "Try it".
+   - Check: Toolbox, "Echo", choose status 404, "Use in request bar", close the panel, press "Send": the response shows `404 • Not Found`.
+2. **Export / Import all collections (导出导入)**: "Export all collections" writes every collection (sub-collections and requests included) to `hoppscotch-collections-<date>.json` in the Downloads folder (through `acde:fs`; the config declares the `fs` capability with `downloads`). "Import the selected file" or "Choose another file…" reads one back. For backups and moving to another computer.
+   - Check: make a few collections, export (the panel says "Exported N collections"), delete them, import: collections and requests are back.
+3. **Repeat runner (重复运行)**: sends one request N times (1 to 200, 0 to 5000 ms apart) and shows how many finished, how many succeeded and failed, the minimum, average, maximum and P95 time, and how many of each status code. A saved request can be loaded into it. A simple stability or load test.
+   - Check: URL = the local echo, times 6, "Run": `Done: 6/6`, `OK: 6`, `200×6`; with `?status=503` every run fails.
+4. **Monitors (定时监控)**: every N seconds (at least 5) the backend itself sends a request and records whether it is up, the status, the time and the uptime. It goes on when the panel is closed, is kept in `monitors.json` in the app's data folder, and continues after the app restarts. "Check now" and "Delete" are on each monitor.
+   - Check: add a monitor on the local echo with 5 seconds; without clicking anything the count after the uptime keeps growing; a monitor on `?status=500` shows `DOWN`.
+
+## Agent actions
+
+`acde.config.jsonc` declares 11 actions, which the page answers through `acde:actions` (`src/page/actions.js`). Each does what the same thing does in the window, through the backend interfaces the window itself uses, so the open window shows the result at once without a reload. When nobody has signed in yet, an action signs in as the local account itself. `team` is the name or id of a team workspace; without it the action works in the personal workspace.
+
+| action | What it does | Parameters |
+|---|---|---|
+| `send_request` | Sends an HTTP request (through the app's relay, so CORS does not apply) and returns status, headers, body (JSON is also parsed as `json`) and duration; the request is put in the history | `url` (required), `method`, `headers`, `body` (text or object), `contentType`, `saveToHistory` |
+| `create_collection` | Creates a collection, optionally inside another | `name` (required), `parent` (name, path `Shop/Orders` or id), `team` |
+| `save_request` | Saves a request in a collection | `collection`, `name`, `url` (required), `method`, `headers`, `body`, `contentType`, `team` |
+| `list_collections` | The tree of collections, each with its requests (name, method, URL, headers, body), and the counts | `team` |
+| `create_environment` | Creates an environment with variables | `name`, `variables` (an object `{name: value}` or `[{key, value, secret}]`), `team` |
+| `list_environments` | Lists the environments and their variables | `team` |
+| `list_workspaces` | The personal workspace and the teams, and which one the window shows | none |
+| `create_team` | Creates a team workspace | `name` |
+| `switch_workspace` | Makes the window show a workspace (clicks the workspace menu) | `name` (`personal` or a team's name) |
+| `create_mock_server` | Creates a mock server for a collection and returns its address | `name`, `collection` (required), `delayInMs`, `isPublic`, `team` |
+| `read_history` | The latest requests: method, URL, status, duration, time, newest first | `limit` (1 to 100, default 20) |
+
+A name that does not exist is answered with `invalid_args`, listing what exists (for example `no collection Nope: must be one of ...`). Buttons, inputs, menu items and tabs in the UI have names, so the agent can also click through the UI.
+
+## What was changed from upstream, and why
+
+### Structure of the app
+
+| Part | Files | What it does |
+|---|---|---|
+| Page | `web/` (built by `scripts/build.mjs`) | The Vite build of `hoppscotch-selfhost-web` with the `patches/`. In the config: `"public": "web"`, `"entry": "web/index.html"`. `web/dopame-wait.js` starts the page once the backend is ready |
+| Backend | `src/server.js` + `backend/hoppscotch-backend.js` | One process does the work of the three things in the original Docker image: the database (PGlite), the Hoppscotch backend (NestJS, bundled into one file and run by Bun), and Caddy's subpath routing (`/backend/...` loses its prefix and goes to the backend) |
+| Database | `src/db.js` + `migrations/` | PGlite (PostgreSQL in WebAssembly, with pg_trgm), data in `pgdata/` of the app's data folder; it applies upstream's 22 Prisma migrations at start; in-memory connections, no port |
+| Request relay | `src/proxy.js` | A proxyscotch-compatible relay: the page hands requests to the backend, which sends them, so CORS does not apply; requests to the app's own address (mock servers, local echo) go over the app's socket |
+| Toolbox backend | `src/tools.js` | Local echo and monitors |
+| Agent actions | `src/page/actions.js` → `web/dopame-actions.js` | 11 actions |
+| Toolbox UI | `src/page/toolbox.js` → `web/dopame-toolbox.js` | The panel of the four new features |
+
+### Patches (`patches/`, applied to `upstream/` in order, conventional commit messages)
+
+| Patch | What it changes | Why |
+|---|---|---|
+| 0001 `feat(dopame): restart the backend through the app's launcher when its config changes` | When the configuration changes (first start, settings saved on the admin page) the backend closes itself and exits with 75; `bootstrap()` keeps the app's promise for the launcher | The Hoppscotch backend writes its configuration on the first start and must restart to read it; upstream relies on Docker for that. The Dopame runtime starts a backend that exits again, so it exits |
+| 0002 `feat(dopame): sign in as the app's local account, without e-mail or OAuth` | Backend: `POST /v1/auth/local` and the provider `DOPAME_LOCAL` (only with `DOPAME_LOCAL_SIGN_IN=true`); front end: "Continue on this computer" on the login page | Signing in needed a magic-link e-mail or OAuth, both needing the network and a mail service. Only this app's windows reach the backend, so the local account is whoever uses the app |
+| 0003 `feat(dopame): connect to the database through a stream the app's launcher provides` | `PrismaService` uses the in-memory connection the launcher provides | The Dopame runtime takes over `listen`, so the backend cannot open a PostgreSQL port |
+| 0004 `fix(backend): read the user from the request on REST routes in GqlUser` | The `GqlUser` decorator reads the user from the request on REST routes | `auth/refresh` and `auth/verify-token` answered 500 or 404, and the front end took that as signed out |
+| 0005 `fix(ui): let link buttons take their name from their label, not 'button'` | A pnpm `patchedDependencies` patch of `@hoppscotch/ui`: buttons no longer hard-code `aria-label="button"` | Every button in the UI was named `button`, so the agent and accessibility tools could not tell them apart |
+| 0006 `feat(dopame): send requests through the app's backend relay by default` | The web app uses the "Proxy" interceptor by default | The browser's own requests are blocked by CORS; by default they go through the relay in `src/proxy.js` |
+| 0007 `fix(backend): accept mockServerLogs pagination arguments so its logs can be read` | The pagination of `mockServerLogs` is taken as separate arguments | The global ValidationPipe rejected the original form, so mock logs could not be read |
+
+Also: bcrypt is replaced by bcryptjs and css-inline by a stand-in (done while bundling, `scripts/bundle-backend.mjs`); argon2 and PGlite stay files in `backend/node_modules/`. No other program is shipped.
+
+### What is shipped and how it talks
+
+| Part | How it is shipped | Communication |
+|---|---|---|
+| Backend (run by Bun) | `backend.entry: "src/server.js"`, `backend.files: ["backend", "migrations"]` | The backend calls `listen(3170)`, which the runtime turns into the app's own socket. The page uses `fetch('/backend/...')` and a WebSocket (`/backend/graphql`) |
+
+## How to build
+
+`web/`, `backend/` and `migrations/` are committed, and `acdev build` uses them as they are. To rebuild them from source (Node.js, Bun and a network are needed):
+
+```sh
+git submodule update --init
+bun scripts/build.mjs
+```
+
+It copies `upstream/` to `.build/hoppscotch`, applies `patches/`, writes `.env` (backend address `http://acde.local/backend/...`, `ENABLE_SUBPATH_BASED_ACCESS=true`), runs `pnpm install --frozen-lockfile`, `nest build` for the backend, builds `hoppscotch-selfhost-web`, bundles the backend into one file with `scripts/bundle-backend.mjs`, copies argon2 and PGlite, copies the migrations, copies the page (without source maps and the service worker) and adds `dopame-wait.js`, `dopame-actions.js` and `dopame-toolbox.js`.
+
+## End-to-end tests
+
+12 tests in `e2e/`, run in the real runtime (`acdev test`). Each starts with an empty data folder, so each also covers a first start:
+
+| File | Tests |
+|---|---|
+| `app.e2e.ts` | 1 to 5: the five core functions |
+| `actions.e2e.ts` | calling and sending before sign-in; collections, requests, environments, mock server and history made by the agent, with the window showing them at once; a team, switching workspace, and the team's collections and environments |
+| `features.e2e.ts` | local echo; export then import; repeat runner; monitors |
+
+```sh
+acdev test
+```
+
+**Two windows**: `acdev test` runs one app window at a time and cannot open a second one. So "the other window" in core functions 1 and 2 is a second client of the same backend (the page sends GraphQL requests itself, exactly what a second Hoppscotch window sends), and the page must show its changes without a reload. In tests `app.reload()` clears cookies (the test storage is in memory only), which is why the sign-out and sign-in test signs in again through the page instead of relying on the cookies.
+
+## Differences from upstream
+
+- The only sign-in is "Continue on this computer" (the local account, an admin); no e-mail or OAuth sign-in, no invitation mails.
+- The database is PGlite inside the app, not PostgreSQL; the data stays on this computer and does not sync with hoppscotch.io.
+- No analytics and no update checks; no PWA (service worker).
+- Requests are sent through the app's own relay by default, not by the browser.
+
+## FAQ
+
+- **A few blank seconds on the first start?** The first time the backend sets up the database, writes its configuration and restarts once; the page waits for it. Later starts are quick.
+- **A request cannot be sent, "connection failed"?** The backend sends it, so the address must be reachable from this computer. An address of the app itself (`acde.local`) goes over the app's socket and reaches only the app's own interfaces (mock servers, local echo).
+- **Where is the exported file?** In the Downloads folder as `hoppscotch-collections-<date>.json`; when there is no Downloads folder it is in the app's own folder, and the panel says which.
+- **A monitor did not run on time?** The backend sends only while the app runs; it stops when the app is closed and goes on the next time it is opened.
