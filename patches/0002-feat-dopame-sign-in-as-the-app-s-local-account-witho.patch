@@ -1,0 +1,159 @@
+From 08cb2fc98c43da007592256c5c70b8d0e1151027 Mon Sep 17 00:00:00 2001
+From: Yyuan-J <364863334+Yyuan-J@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 14:37:01 +0800
+Subject: [PATCH 2/3] feat(dopame): sign in as the app's local account, without
+ e-mail or OAuth
+
+---
+ .../src/auth/auth.controller.ts               | 12 +++++++++++
+ .../src/auth/auth.service.ts                  | 15 +++++++++++++
+ .../src/infra-config/infra-config.service.ts  |  9 +++++---
+ packages/hoppscotch-common/locales/cn.json    |  1 +
+ packages/hoppscotch-common/locales/en.json    |  1 +
+ .../src/platform/auth/web/index.ts            | 21 +++++++++++++++++++
+ 6 files changed, 56 insertions(+), 3 deletions(-)
+
+diff --git a/packages/hoppscotch-backend/src/auth/auth.controller.ts b/packages/hoppscotch-backend/src/auth/auth.controller.ts
+index 94fbe5538..19d8c01dc 100644
+--- a/packages/hoppscotch-backend/src/auth/auth.controller.ts
++++ b/packages/hoppscotch-backend/src/auth/auth.controller.ts
+@@ -45,6 +45,18 @@ export class AuthController {
+     return { providers };
+   }
+ 
++  /**
++   ** Dopame OS: route to sign in as the app's local account (see AuthService.signInLocal).
++   ** Only when the app's launcher turns it on (DOPAME_LOCAL_SIGN_IN), never upstream.
++   */
++  @Post('local')
++  async signInLocal(@Res() res: Response) {
++    if (process.env.DOPAME_LOCAL_SIGN_IN !== 'true')
++      throwHTTPErr({ message: AUTH_PROVIDER_NOT_SPECIFIED, statusCode: 404 });
++    const authTokens = await this.authService.signInLocal();
++    if (E.isLeft(authTokens)) throwHTTPErr(authTokens.left);
++    authCookieHandler(res, authTokens.right, false, null, this.configService);
++  }
+   /**
+    ** Route to initiate magic-link auth for a users email
+    */
+diff --git a/packages/hoppscotch-backend/src/auth/auth.service.ts b/packages/hoppscotch-backend/src/auth/auth.service.ts
+index 58a904b1b..e781b3ef1 100644
+--- a/packages/hoppscotch-backend/src/auth/auth.service.ts
++++ b/packages/hoppscotch-backend/src/auth/auth.service.ts
+@@ -203,6 +203,21 @@ export class AuthService {
+    * @param email User's email
+    * @returns Either containing DeviceIdentifierToken
+    */
++  /**
++   * Dopame OS: sign in as the app's one local account, without e-mail or OAuth.
++   * The backend is reachable only from the app's own windows (the runtime gives it a
++   * private socket), so whoever uses the app on this computer is this account. It is
++   * made an admin, as the first user of a self-hosted instance is.
++   */
++  async signInLocal() {
++    const email = 'you@dopame.local';
++    const queriedUser = await this.usersService.findUserByEmail(email);
++    const user = O.isNone(queriedUser)
++      ? await this.usersService.createUserViaMagicLink(email)
++      : queriedUser.value;
++    if (!user.isAdmin) await this.usersService.makeAdmin(user.uid);
++    return this.generateAuthTokens(user.uid);
++  }
+   async signInMagicLink(email: string, origin: string) {
+     if (!validateEmail(email))
+       return E.left({
+diff --git a/packages/hoppscotch-backend/src/infra-config/infra-config.service.ts b/packages/hoppscotch-backend/src/infra-config/infra-config.service.ts
+index 15b90a492..b121f79a2 100644
+--- a/packages/hoppscotch-backend/src/infra-config/infra-config.service.ts
++++ b/packages/hoppscotch-backend/src/infra-config/infra-config.service.ts
+@@ -501,11 +501,14 @@ export class InfraConfigService implements OnModuleInit, OnModuleDestroy {
+    * @returns string[]
+    */
+   getAllowedAuthProviders() {
+-    return (
++    const providers =
+       this.configService
+         .get<string>('INFRA.VITE_ALLOWED_AUTH_PROVIDERS')
+-        ?.split(',') ?? []
+-    );
++        ?.split(',')
++        .filter(Boolean) ?? [];
++    // Dopame OS: the app's local sign-in (AuthService.signInLocal), when turned on.
++    if (process.env.DOPAME_LOCAL_SIGN_IN === 'true') providers.push('DOPAME_LOCAL');
++    return providers;
+   }
+ 
+   /**
+diff --git a/packages/hoppscotch-common/locales/cn.json b/packages/hoppscotch-common/locales/cn.json
+index fa0b76b6f..ba7cb1bba 100644
+--- a/packages/hoppscotch-common/locales/cn.json
++++ b/packages/hoppscotch-common/locales/cn.json
+@@ -186,6 +186,7 @@
+     "account_deactivated": "您的帐户已被停用。请联系管理员获取访问权限。",
+     "account_exists": "当前帐号已存在 - 登录以链接两个帐号",
+     "all_sign_in_options": "所有登录选项",
++    "continue_on_this_computer": "在这台电脑上登录",
+     "continue_with_auth_provider": "使用 {provider} 登录",
+     "continue_with_email": "使用电子邮箱登录",
+     "continue_with_github": "使用 GitHub 登录",
+diff --git a/packages/hoppscotch-common/locales/en.json b/packages/hoppscotch-common/locales/en.json
+index d2c36b5b1..b2e5d9790 100644
+--- a/packages/hoppscotch-common/locales/en.json
++++ b/packages/hoppscotch-common/locales/en.json
+@@ -186,6 +186,7 @@
+     "account_deactivated": "Your account has been deactivated. Contact the admin to get access.",
+     "account_exists": "Account exists with different credential - Login to link both accounts",
+     "all_sign_in_options": "All sign in options",
++    "continue_on_this_computer": "Continue on this computer",
+     "continue_with_auth_provider": "Continue with {provider}",
+     "continue_with_email": "Continue with Email",
+     "continue_with_github": "Continue with GitHub",
+diff --git a/packages/hoppscotch-selfhost-web/src/platform/auth/web/index.ts b/packages/hoppscotch-selfhost-web/src/platform/auth/web/index.ts
+index a65d75df9..2a04f7ef9 100644
+--- a/packages/hoppscotch-selfhost-web/src/platform/auth/web/index.ts
++++ b/packages/hoppscotch-selfhost-web/src/platform/auth/web/index.ts
+@@ -12,6 +12,7 @@ import {
+ import { PersistenceService } from "@hoppscotch/common/services/persistence"
+ 
+ import { getAllowedAuthProviders, updateUserDisplayName } from "./api"
++import IconMonitor from "~icons/lucide/monitor"
+ 
+ export const authEvents$ = new Subject<AuthEvent | { event: "token_refresh" }>()
+ const currentUser$ = new BehaviorSubject<HoppUser | null>(null)
+@@ -172,6 +173,18 @@ async function refreshToken() {
+   }
+ }
+ 
++// Dopame OS: sign in as the app's local account (the backend's POST /v1/auth/local,
++// offered when the backend lists the DOPAME_LOCAL provider). The backend sets the same
++// auth cookies as after a magic link, then the user is read as at startup.
++async function signInLocally() {
++  await axios.post(
++    `${import.meta.env.VITE_BACKEND_API_URL}/auth/local`,
++    {},
++    { withCredentials: true }
++  )
++  await setInitialUser()
++}
++
+ async function sendMagicLink(email: string) {
+   const res = await axios.post(
+     `${import.meta.env.VITE_BACKEND_API_URL}/auth/signin`,
+@@ -373,6 +386,14 @@ export const def: AuthPlatformDef = {
+     }
+   },
+   getAllowedAuthProviders,
++  additionalLoginItems: [
++    {
++      id: "DOPAME_LOCAL",
++      icon: IconMonitor,
++      text: (t) => t("auth.continue_on_this_computer"),
++      onClick: signInLocally,
++    },
++  ],
+ 
+   /**
+    * Verifies if the current user's authentication tokens are valid
+-- 
+2.55.0.windows.3
+

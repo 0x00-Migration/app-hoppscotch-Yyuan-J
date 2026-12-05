@@ -1,0 +1,30 @@
+From dafdd478717715c765731bb828b5d49bb6f19e60 Mon Sep 17 00:00:00 2001
+From: Yyuan-J <364863334+Yyuan-J@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 14:47:42 +0800
+Subject: [PATCH 3/3] feat(dopame): connect to the database through a stream
+ the app's launcher provides
+
+---
+ packages/hoppscotch-backend/src/prisma/prisma.service.ts | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/packages/hoppscotch-backend/src/prisma/prisma.service.ts b/packages/hoppscotch-backend/src/prisma/prisma.service.ts
+index fe8719246..98c79baf4 100644
+--- a/packages/hoppscotch-backend/src/prisma/prisma.service.ts
++++ b/packages/hoppscotch-backend/src/prisma/prisma.service.ts
+@@ -29,6 +29,12 @@ export class PrismaService
+       idleTimeoutMillis: 30000,
+       connectionTimeoutMillis: parsed.connectTimeout ?? 10000,
+       ssl: sslConfig,
++      // Dopame OS: the app's launcher serves the database (PGlite) in the same process and
++      // gives a function that opens an in-memory connection to it; pg uses it instead of
++      // a TCP socket. Unset elsewhere, so the pool connects to DATABASE_URL as usual.
++      ...((globalThis as any).__dopamePgStream
++        ? { stream: (globalThis as any).__dopamePgStream }
++        : {}),
+     });
+ 
+     const adapter = new PrismaPg(pool, {
+-- 
+2.55.0.windows.3
+
