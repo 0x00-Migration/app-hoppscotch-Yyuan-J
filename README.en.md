@@ -2,7 +2,7 @@
 
 [中文](README.md) | English
 
-> Status: migration finished, waiting for the organizers' review. It packages with acdev 1.2.3 (`acdev check`, `acdev build`), and the 12 end-to-end tests pass twice in a row in the real runtime (see "End-to-end tests").
+> Status: migration finished, waiting for the organizers' review. It packages with acdev 1.2.3 (`acdev check`, `acdev build`), and the 13 end-to-end tests pass twice in a row in the real runtime (see "End-to-end tests").
 
 [Hoppscotch](https://github.com/hoppscotch/hoppscotch) (an open-source Postman) as a Dopame app: send HTTP and GraphQL requests, keep them in collections, use environment variables, make team workspaces, run mock servers, read the history. Sign-in, database and backend are inside the app, and the data stays on this computer: no network, no PostgreSQL, no Docker, no other service to install.
 
@@ -88,6 +88,43 @@ None of these 11 actions changes or deletes existing data: the create actions on
 
 A name that does not exist is answered with `invalid_args`, listing what exists (for example `no collection Nope: must be one of ...`). Buttons, inputs, menu items and tabs in the UI have names, so the agent can also click through the UI.
 
+### How to test each action (for the system agent's review)
+
+Call them in this order on a freshly installed app. You do not have to click "Login" first: an action signs in as the local account itself. The end-to-end test `e2e/readme-actions.e2e.ts` calls the steps of this table in order and checks every result. `ECHO` is `http://acde.local/backend/dopame/echo` (the app's own local echo, works offline).
+
+| Step | action | Core function | Test data | Expected result |
+|---|---|---|---|---|
+| 1 | `list_workspaces` | 3. team workspace | `{}` | `workspaces` is `[{"name":"personal","type":"personal"}]` |
+| 2 | `send_request` | 5. history; new feature: local echo | `{"method":"POST","url":"ECHO/orders?status=201","headers":{"x-agent":"dopame"},"body":{"item":"tea","qty":2}}` | `status` is `201`; `json.method` is `POST`, `json.path` is `/backend/dopame/echo/orders`, `json.headers["x-agent"]` is `dopame`, `json.json` is `{"item":"tea","qty":2}` |
+| 3 | `read_history` | 5. history is kept | `{"limit":10}` | `history` has 1 entry: `POST`, status `201`, the URL of step 2 |
+| 4 | `create_collection` | 2. create a collection | `{"name":"Shop API"}` | `collection.title` is `Shop API`; it appears in the "Collections" list of the window without a reload |
+| 5 | `save_request` | 2. save a request | `{"collection":"Shop API","name":"Create order","method":"POST","url":"ECHO/orders","body":{"item":"tea"}}` | `request` has `name` `Create order`, `collection` `Shop API`, `method` `POST` |
+| 6 | `list_collections` | 2. collection and request are there | `{}` | `workspace` is `personal`, `collectionCount` is `1`, `requestCount` is `1`; `Shop API` holds the request `Create order` (`POST`, the URL of step 5) |
+| 7 | `create_environment` | 5. environment variables | `{"name":"Staging","variables":{"baseUrl":"https://staging.example.com"}}` | the names in `environment.variables` are `["baseUrl"]` |
+| 8 | `list_environments` | 5. environment is kept | `{}` | the names in `environments` are `["Staging"]` |
+| 9 | `create_mock_server` | 4. mock server | `{"name":"Shop mock","collection":"Shop API"}` | `mockServer.url` looks like `http://acde.local/backend/mock/<id>`, `mockServer.collection` is `Shop API` |
+| 10 | `send_request` | 4. call the mock | `{"url":"<mockServer.url of step 9>/ping","saveToHistory":false}` | `status` is `200` or `404`; the call goes into the mock server's log and not into the history |
+| 11 | `create_team` | 3. team workspace | `{"name":"Backend team"}` | `team.name` is `Backend team` |
+| 12 | `list_workspaces` | 3. team workspace | `{}` | the names in `workspaces` are `["personal","Backend team"]`; the second has `type` `team` and `role` `OWNER` |
+| 13 | `create_collection` | 3. the team has its own collections | `{"name":"Team API","team":"Backend team"}` | `collection.title` is `Team API` |
+| 14 | `list_collections` | 3. personal and team are separate | `{"team":"Backend team"}`; then `{}` | team: `workspace` is `Backend team`, `collectionCount` is `1`; personal: `collectionCount` is still `1` (only `Shop API`) |
+| 15 | `switch_workspace` | 3. switch to the team | `{"name":"Backend team"}` | `current` is `Backend team`; the workspace button of the window reads `Backend team` and the collections show `Team API` |
+| 16 | `switch_workspace` | 3. switch back | `{"name":"personal"}` | `current` is the personal workspace ("Personal Workspace" in the UI); `Team API` is no longer shown |
+| 17 | `switch_workspace` | errors | `{"name":"Nowhere"}` | error `invalid_args` saying `must be one of personal, Backend team` |
+
+Core function 1 (local sign-in) and the "sign out and sign in again" part of 5 have no action; do them in the UI. `e2e/app.e2e.ts` covers them.
+
+### The system agent can operate the UI
+
+The agent works through the roles and names in the page's semantic tree, never by pixel position (names below are for the English interface; the interface follows the system language):
+
+- Sign in: **Login** (top right) is a button, and after it opens, **Continue on this computer**. Patch 0005 fixed the button names: the link buttons of `@hoppscotch/ui` used to have a hard-coded `aria-label="button"`, and now take their name from their text.
+- Workspace: the workspace button at the top left is named after the current workspace (**Personal Workspace** or a team's name); the menu that opens has `menuitem`s: **Create new workspace**, the personal workspace and each team; the create dialog is a `dialog` with a text box.
+- Collections and requests: the **New** button creates a collection, and the text box in its dialog takes the name; the request URL bar is a text box named "Enter a URL", and **Send** is a button.
+- **History**, **Environments** and the other items on the left are buttons.
+- Toolbox: **工具箱 Toolbox** at the bottom right is a button; it opens a `region` named "工具箱 Toolbox panel" with four `tab`s; the echo URL ("回显地址 Echo URL"), the echo result, the URL, the saved requests, the statistics, the monitor name and URL and the file to import are named inputs, selects or result areas; the buttons have Chinese and English side by side in their names, such as "导出全部集合 Export all collections", "导入所选文件 Import the selected file", "开始运行 Run", "添加监控 Add monitor", "试一下 Try it" and "填入请求栏 Use in request bar"; each monitor has "Check now name" and "Delete name" buttons; status text is a paragraph with `aria-live="polite"`.
+
+The end-to-end tests (`e2e/`) find controls by these roles and names.
 ## What was changed from upstream, and why
 
 ### Structure of the app
@@ -122,6 +159,8 @@ Also: bcrypt is replaced by bcryptjs and css-inline by a stand-in (done while bu
 |---|---|---|
 | Backend (run by Bun) | `backend.entry: "src/server.js"`, `backend.files: ["backend", "migrations"]` | The backend calls `listen(3170)`, which the runtime turns into the app's own socket. The page uses `fetch('/backend/...')` and a WebSocket (`/backend/graphql`) |
 
+Bundled: the backend, the PGlite database, argon2 and the page, all in the package. Installed on site: nothing (no PostgreSQL, Caddy, Docker or any other service). Memory: the app sets `heapMb: 1024` in `acde.config.jsonc`; the sandbox memory cap is 4 × heapMb, which is 4 GiB (FAQ Q19; 1 GiB without it). How the backend, the database and the page talk is in the table above and in the app structure.
+
 ## How to build
 
 `web/`, `backend/` and `migrations/` are committed, and `acdev build` uses them as they are. To rebuild them from source (Node.js, Bun and a network are needed):
@@ -135,13 +174,14 @@ It copies `upstream/` to `.build/hoppscotch`, applies `patches/`, writes `.env` 
 
 ## End-to-end tests
 
-12 tests in `e2e/`, run in the real runtime (`acdev test`). Each starts with an empty data folder, so each also covers a first start:
+13 tests in `e2e/`, run in the real runtime (`acdev test`). Each starts with an empty data folder, so each also covers a first start:
 
 | File | Tests |
 |---|---|
 | `app.e2e.ts` | 1 to 5: the five core functions |
 | `actions.e2e.ts` | calling and sending before sign-in; collections, requests, environments, mock server and history made by the agent, with the window showing them at once; a team, switching workspace, and the team's collections and environments |
 | `features.e2e.ts` | local echo; export then import; repeat runner; monitors |
+| `readme-actions.e2e.ts` | the action table: calls the 17 steps of "How to test each action" in order; every result is the one the table gives |
 
 ```sh
 acdev test
@@ -162,3 +202,16 @@ acdev test
 - **A request cannot be sent, "connection failed"?** The backend sends it, so the address must be reachable from this computer. An address of the app itself (`acde.local`) goes over the app's socket and reaches only the app's own interfaces (mock servers, local echo).
 - **Where is the exported file?** In the Downloads folder as `hoppscotch-collections-<date>.json`; when there is no Downloads folder it is in the app's own folder, and the panel says which.
 - **A monitor did not run on time?** The backend sends only while the app runs; it stops when the app is closed and goes on the next time it is opened.
+
+## Known issues
+
+- **Two real windows cannot be checked in `acdev test`**: it runs one app window at a time and cannot open a second one. "The other window" in core functions 1 and 2 is a second client of the same backend in the tests (the page sends GraphQL requests itself, exactly what a second Hoppscotch window sends). Two real windows can only be checked by hand in Dopame.
+- **Requests to the internet need the internet**: the app's backend sends them, so a public address needs this computer to be online; the local echo, mock servers and addresses on this computer do not. Offline, sign-in, collections, environments, history and monitors of local addresses work as usual.
+- **Signing in takes a click**: the app does not sign in on its own at the first start; click "Login" at the top right, then "Continue on this computer" (no password, no e-mail). On the first start the backend sets up the database and restarts itself once, so the page is blank for a few seconds.
+- **Only the local account**: no e-mail sign-in, no OAuth, no invitation mails, and no sync with hoppscotch.io.
+- **Monitors run only while the app is open**: they stop when it is closed and go on the next time it is opened.
+- On the public Dopame images up to 2026-12-05 (acdes 0.2.1), backend data under the app data folder is not kept after quit (the database `pgdata/` and `monitors.json` live there), and the app memory cap is only 1 GiB (this app sets `heapMb: 1024`, 4 × that is 4 GiB, see "What is shipped and how it talks"); FAQ Q22 says the review image fixed both.
+
+## AI tools
+
+- Kiro (Claude): read the Hoppscotch source and wrote the patches, backend, toolbox, agent actions, end-to-end tests and this README; a person checked the interface and the test results.

@@ -2,7 +2,7 @@
 
 中文 | [English](README.en.md)
 
-> 状态：迁移完成，待主办方验收。用 acdev 1.2.3 打包通过（`acdev check`、`acdev build`），12 个端到端测试在真实运行时里连续跑两遍，全部通过（见「端到端测试」）。
+> 状态：迁移完成，待主办方验收。用 acdev 1.2.3 打包通过（`acdev check`、`acdev build`），13 个端到端测试在真实运行时里连续跑两遍，全部通过（见「端到端测试」）。
 
 把 [Hoppscotch](https://github.com/hoppscotch/hoppscotch)（开源的 Postman）做成 Dopame 应用：发 HTTP 和 GraphQL 请求，存进集合，用环境变量，建团队工作区，起 Mock 服务器，看历史。登录、数据库和后端都在应用自己里面，数据存在这台电脑上，不用联网，不用装 PostgreSQL、Docker 或别的服务。
 
@@ -86,7 +86,45 @@ acdev install        # 装进 Dopame OS
 
 这 11 个 action 都不会删改已有的数据：新建类的只新增（`save_request` 同名也是再存一份，不覆盖），`send_request` 只多写一条历史，`switch_workspace` 只换窗口显示的工作区。所以没有 action 带 `"destructive": true`，都直接执行；带这个标记（「会删改数据：是」）的 action，Dopame 会先弹出系统确认框，由用户确认后才执行（FAQ Q22）。
 
-名字对不上时返回 `invalid_args`，并列出有哪些可选（例如 `no collection Nope: must be one of ...`）。界面上的按钮、输入框、菜单项和标签页都有名字，总管也可以直接点界面操作。
+名字对不上时返回 `invalid_args`，并列出有哪些可选（例如 `no collection Nope: must be one of ...`）。
+
+### 每个动作怎么测（总管评测用）
+
+在刚装好的应用上按顺序调用，不用先点「登录」，动作会自己用本机账号登录。端到端测试 `e2e/readme-actions.e2e.ts` 就是按这张表一步步调用、核对结果的。`ECHO` 是 `http://acde.local/backend/dopame/echo`（应用自带的本地回显，离线可用）。
+
+| 顺序 | action | 对应核心功能 | 测试数据 | 预期结果 |
+|---|---|---|---|---|
+| 1 | `list_workspaces` | 3. 团队工作区 | `{}` | `workspaces` 是 `[{"name":"personal","type":"personal"}]` |
+| 2 | `send_request` | 5. 历史；新功能：本地回显 | `{"method":"POST","url":"ECHO/orders?status=201","headers":{"x-agent":"dopame"},"body":{"item":"tea","qty":2}}` | `status` 是 `201`；`json.method` 是 `POST`，`json.path` 是 `/backend/dopame/echo/orders`，`json.headers["x-agent"]` 是 `dopame`，`json.json` 是 `{"item":"tea","qty":2}` |
+| 3 | `read_history` | 5. 历史还在 | `{"limit":10}` | `history` 只有 1 条：`POST`、状态码 `201`、地址是第 2 步的地址 |
+| 4 | `create_collection` | 2. 新建集合 | `{"name":"Shop API"}` | `collection.title` 是 `Shop API`；窗口左边「集合」里不用刷新就出现它 |
+| 5 | `save_request` | 2. 保存请求 | `{"collection":"Shop API","name":"Create order","method":"POST","url":"ECHO/orders","body":{"item":"tea"}}` | `request` 里 `name` 是 `Create order`，`collection` 是 `Shop API`，`method` 是 `POST` |
+| 6 | `list_collections` | 2. 集合和请求在 | `{}` | `workspace` 是 `personal`，`collectionCount` 是 `1`，`requestCount` 是 `1`；`Shop API` 里有请求 `Create order`（`POST`，地址同第 5 步） |
+| 7 | `create_environment` | 5. 环境变量 | `{"name":"Staging","variables":{"baseUrl":"https://staging.example.com"}}` | `environment.variables` 的名字是 `["baseUrl"]` |
+| 8 | `list_environments` | 5. 环境还在 | `{}` | `environments` 的名字是 `["Staging"]` |
+| 9 | `create_mock_server` | 4. Mock 服务器 | `{"name":"Shop mock","collection":"Shop API"}` | `mockServer.url` 形如 `http://acde.local/backend/mock/<id>`，`mockServer.collection` 是 `Shop API` |
+| 10 | `send_request` | 4. 调用 Mock | `{"url":"<第 9 步的 mockServer.url>/ping","saveToHistory":false}` | `status` 是 `200` 或 `404`；这次调用记进 Mock 服务器的日志，不写进历史 |
+| 11 | `create_team` | 3. 团队工作区 | `{"name":"Backend team"}` | `team.name` 是 `Backend team` |
+| 12 | `list_workspaces` | 3. 团队工作区 | `{}` | `workspaces` 的名字是 `["personal","Backend team"]`，第二项 `type` 是 `team`，`role` 是 `OWNER` |
+| 13 | `create_collection` | 3. 团队有自己的集合 | `{"name":"Team API","team":"Backend team"}` | `collection.title` 是 `Team API` |
+| 14 | `list_collections` | 3. 个人和团队分开 | `{"team":"Backend team"}`；再 `{}` | 团队的：`workspace` 是 `Backend team`，`collectionCount` 是 `1`；个人的 `collectionCount` 还是 `1`（只有 `Shop API`） |
+| 15 | `switch_workspace` | 3. 切到团队 | `{"name":"Backend team"}` | `current` 是 `Backend team`；窗口的工作区按钮变成 `Backend team`，集合里能看到 `Team API` |
+| 16 | `switch_workspace` | 3. 切回个人 | `{"name":"personal"}` | `current` 是个人工作区（界面上叫「个人工作区」）；窗口里看不到 `Team API` |
+| 17 | `switch_workspace` | 出错时 | `{"name":"Nowhere"}` | 错误 `invalid_args`，说明里写 `must be one of personal, Backend team` |
+
+核心功能 1（本机登录）和 5 里的「退出再登录」没有 action，要在界面里点；`e2e/app.e2e.ts` 覆盖了它们。
+
+### 总管能操作
+
+总管按页面语义树里的角色和名字操作界面，不用像素坐标（界面语言跟随系统，括号里是英文界面的名字）：
+
+- 登录：右上角 **登录**（Login）是按钮，点开后 **在这台电脑上登录**（Continue on this computer）。补丁 0005 修好了按钮名字：`@hoppscotch/ui` 的链接按钮原来写死 `aria-label="button"`，现在名字取自它的文字。
+- 工作区：左上角的工作区按钮名字是当前工作区（**个人工作区** Personal Workspace，或团队名）；点开后菜单项是 `menuitem`，有 **创建新工作区**（Create new workspace）、个人工作区、每个团队；新建对话框是 `dialog`，里面是文本框。
+- 集合和请求：**新建**（New）按钮建集合，对话框里的文本框填名字；请求地址栏是名字为「输入 URL」（Enter a URL）的文本框，**发送**（Send）是按钮。
+- 左边的 **历史**（History）、**环境**（Environments）等是按钮。
+- 工具箱：右下角 **工具箱 Toolbox** 是按钮；打开后是名字为「工具箱 Toolbox panel」的 `region`，里面四个标签页是 `tab`；回显地址（「回显地址 Echo URL」）、回显结果、地址（「地址 URL」）、已保存的请求、统计、监控的名称和地址、要导入的文件，都是有名字的输入框、下拉框或结果区域；按钮的名字是中英文并排的，如「导出全部集合 Export all collections」、「导入所选文件 Import the selected file」、「开始运行 Run」、「添加监控 Add monitor」、「试一下 Try it」、「填入请求栏 Use in request bar」；每个监控有「Check now 名称」和「Delete 名称」按钮；状态文字是 `aria-live="polite"` 的段落。
+
+端到端测试（`e2e/`）按这些角色和名字找控件。
 
 ## 改了什么，为什么
 
@@ -122,6 +160,8 @@ acdev install        # 装进 Dopame OS
 |---|---|---|
 | 后端（Bun 运行） | `backend.entry: "src/server.js"`，`backend.files: ["backend", "migrations"]` | 后端 `listen(3170)`，运行时改成应用自己的套接字。页面用 `fetch('/backend/...')` 和 WebSocket（`/backend/graphql`） |
 
+随包带的：后端、PGlite 数据库、argon2 和页面，都在包里。现场安装的：没有（不用装 PostgreSQL、Caddy、Docker 或别的服务）。内存：应用在 `acde.config.jsonc` 里设了 `heapMb: 1024`，沙箱内存上限是 4 × heapMb，即 4 GiB（FAQ Q19；不设时是 1 GiB）。后端、数据库和页面之间的通信见上表和「应用的结构」。
+
 ## 怎么构建
 
 `web/`、`backend/`、`migrations/` 已经提交，`acdev build` 直接用。想从源码重新构建（要 Node.js、Bun 和网络）：
@@ -135,13 +175,14 @@ bun scripts/build.mjs
 
 ## 端到端测试
 
-`e2e/` 里 12 个测试，在真实运行时里跑（`acdev test`），每个测试都从空的数据目录开始，所以每个也覆盖了第一次启动：
+`e2e/` 里 13 个测试，在真实运行时里跑（`acdev test`），每个测试都从空的数据目录开始，所以每个也覆盖了第一次启动：
 
 | 文件 | 测试 |
 |---|---|
 | `app.e2e.ts` | 1 到 5：五个核心功能 |
 | `actions.e2e.ts` | 还没登录就能调用并发请求；建集合、存请求、建环境、建 Mock、读历史，窗口里立刻看到；建团队、切换工作区、团队里的集合和环境 |
 | `features.e2e.ts` | 本地回显；导出再导入；重复运行；定时监控 |
+| `readme-actions.e2e.ts` | 动作表：按「每个动作怎么测」一步步调用 17 步，每步结果都和表里写的一样 |
 
 ```sh
 acdev test
@@ -162,3 +203,16 @@ acdev test
 - **请求发不出去，说连接失败？** 请求是后端发的，看地址是否能从这台电脑访问；本机上别的程序的 `localhost` 地址，后端能访问，但发给应用自己地址（`acde.local`）的请求会走应用的套接字，只有应用自己的接口（Mock、本地回显）。
 - **导出的文件在哪？** 「下载」文件夹，名字是 `hoppscotch-collections-日期.json`；下载文件夹不存在时存在应用自己的目录里，面板上会写明。
 - **监控没有按时发？** 后端只在应用运行时发；关掉应用后停止，下次打开会接着发。
+
+## 已知问题
+
+- **两个真实窗口在 `acdev test` 里验证不了**：`acdev test` 一次只能运行一个应用窗口，开不了第二个窗口。核心功能 1、2 里「另一个窗口」，测试里用同一个后端的第二个客户端代替（页面自己发 GraphQL 请求，和第二个 Hoppscotch 窗口发的一样）。真实的两个窗口只能在 Dopame 里手动验证。
+- **发到外网的请求需要联网**：请求由应用的后端发出，发到公网地址要这台电脑能上网；本地回显、Mock 服务器、发到本机的地址不用联网。没有联网时，登录、集合、环境、历史、监控本机地址都照常用。
+- **登录要点一下**：第一次打开不会自动登录，要点右上角「登录」→「在这台电脑上登录」（没有密码、不用邮箱）。第一次启动后端要初始化数据库并自己重启一次，页面空白几秒。
+- **只有本机账号**：没有邮箱登录、OAuth 和邀请邮件，也不能和 hoppscotch.io 同步。
+- **监控只在应用开着时发**：关掉应用后停止，下次打开会接着发。
+- 在 2026-12-05 之前的公开 Dopame 镜像（acdes 0.2.1）上，应用数据目录里的后端数据退出应用后不保留（数据库 `pgdata/`、`monitors.json` 都在这里），应用内存上限也只有 1 GiB（本应用设了 `heapMb: 1024`，4 倍即 4 GiB，见「随包带的程序和通信方式」）；FAQ Q22 说评审镜像已修好这两点。
+
+## AI 工具
+
+- Kiro（Claude）：读 Hoppscotch 源码、写补丁、后端、工具箱、总管动作、端到端测试和这份说明；人工检查界面和测试结果。
