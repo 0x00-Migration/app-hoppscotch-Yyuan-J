@@ -17,8 +17,9 @@
   "multiple": true,
   // The backend (PGlite and the NestJS server) uses about 1 GiB; heapMb 1024 lifts the memory limit to 4 GiB (FAQ Q19).
   "heapMb": 1024,
-  // fs: the toolbox saves exported collections in Downloads (acde:fs).
-  "capabilities": { "fs": { "roots": ["downloads"] } },
+  // fs: the toolbox saves exported collections in Downloads (acde:fs). open: the toolbox button and the
+  // open_new_window action open a second window of the app (acde:open).
+  "capabilities": { "fs": { "roots": ["downloads"] }, "open": ["hoppscotch"] },
   // What the system agent can do in the app (src/page/actions.js): each does what the same
   // thing does in the window, through the same backend, so the open window shows the result
   // by its live sync. "team" is the name (or id) of a team workspace; without it the
@@ -157,6 +158,11 @@
         "additionalProperties": false
       },
       "annotations": { "readOnly": true }
+    },
+    {
+      "name": "open_new_window",
+      "description": "Open a second window of the app (the same as the Toolbox's New window button). Two windows share the signed-in account and see each other's changes.",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
     }
   ],  "optional": [],
   "services": [],

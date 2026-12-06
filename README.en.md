@@ -2,7 +2,7 @@
 
 [中文](README.md) | English
 
-> Status: migration finished, waiting for the organizers' review. It packages with acdev 1.2.3 (`acdev check`, `acdev build`), and the 13 end-to-end tests pass twice in a row in the real runtime (see "End-to-end tests").
+> Status: migration finished, waiting for the organizers' review. It packages with acdev 1.2.3 (`acdev check`, `acdev build`), and the 14 end-to-end tests pass twice in a row in the real runtime (see "End-to-end tests").
 
 [Hoppscotch](https://github.com/hoppscotch/hoppscotch) (an open-source Postman) as a Dopame app: send HTTP and GraphQL requests, keep them in collections, use environment variables, make team workspaces, run mock servers, read the history. Sign-in, database and backend are inside the app, and the data stays on this computer: no network, no PostgreSQL, no Docker, no other service to install.
 
@@ -31,7 +31,7 @@ How it is used:
 - "Collections" on the left: make collections and save requests; type the address in the middle and press "Send"; read the response on the right.
 - The workspace menu at the top left makes teams; a team has its own collections and environments.
 - "工具箱 Toolbox" at the bottom right holds the four features this app adds (see "New features").
-- The system agent in Dopame can use the app too, through 11 actions (see "Agent actions").
+- The system agent in Dopame can use the app too, through 12 actions (see "Agent actions").
 
 ## The five core functions and how to check them
 
@@ -68,7 +68,7 @@ Why these: they fill gaps that matter most on Dopame, which is local, offline, a
 
 ## Agent actions
 
-`acde.config.jsonc` declares 11 actions, which the page answers through `acde:actions` (`src/page/actions.js`). Each does what the same thing does in the window, through the backend interfaces the window itself uses, so the open window shows the result at once without a reload. When nobody has signed in yet, an action signs in as the local account itself. `team` is the name or id of a team workspace; without it the action works in the personal workspace.
+`acde.config.jsonc` declares 12 actions, which the page answers through `acde:actions` (`src/page/actions.js`). Each does what the same thing does in the window, through the backend interfaces the window itself uses, so the open window shows the result at once without a reload. When nobody has signed in yet, an action signs in as the local account itself. `team` is the name or id of a team workspace; without it the action works in the personal workspace.
 
 | action | What it does | Read only | Changes or deletes data | Parameters |
 |---|---|---|---|---|
@@ -83,8 +83,9 @@ Why these: they fill gaps that matter most on Dopame, which is local, offline, a
 | `switch_workspace` | Makes the window show a workspace (clicks the workspace menu) | no | No | `name` (`personal` or a team's name) |
 | `create_mock_server` | Creates a mock server for a collection and returns its address | no | No | `name`, `collection` (required), `delayInMs`, `isPublic`, `team` |
 | `read_history` | The latest requests: method, URL, status, duration, time, newest first | yes | No | `limit` (1 to 100, default 20) |
+| `open_new_window` | Opens a second window of the app (the same as the Toolbox's "New window" button) | no | No | none |
 
-None of these 11 actions changes or deletes existing data: the create actions only add (`save_request` with the same name saves another copy, nothing is overwritten), `send_request` only adds a history entry, and `switch_workspace` only changes which workspace the window shows. So no action carries `"destructive": true`; an action marked that way would stop at a system confirm dialog in Dopame before running (FAQ Q22), the others run directly.
+None of these 12 actions changes or deletes existing data: the create actions only add (`save_request` with the same name saves another copy, nothing is overwritten), `send_request` only adds a history entry, and `switch_workspace` only changes which workspace the window shows. So no action carries `"destructive": true`; an action marked that way would stop at a system confirm dialog in Dopame before running (FAQ Q22), the others run directly.
 
 A name that does not exist is answered with `invalid_args`, listing what exists (for example `no collection Nope: must be one of ...`). Buttons, inputs, menu items and tabs in the UI have names, so the agent can also click through the UI.
 
@@ -111,6 +112,7 @@ Call them in this order on a freshly installed app. You do not have to click "Lo
 | 15 | `switch_workspace` | 3. switch to the team | `{"name":"Backend team"}` | `current` is `Backend team`; the workspace button of the window reads `Backend team` and the collections show `Team API` |
 | 16 | `switch_workspace` | 3. switch back | `{"name":"personal"}` | `current` is the personal workspace ("Personal Workspace" in the UI); `Team API` is no longer shown |
 | 17 | `switch_workspace` | errors | `{"name":"Nowhere"}` | error `invalid_args` saying `must be one of personal, Backend team` |
+| 18 | `open_new_window` | two windows (core functions 1, 2) | `{}` | opens a second window in Dopame; the single-app session of `acdev test` cannot, and answers with an error that says why (`apps.open is not supported in this session`), not "forbidden" |
 
 Core function 1 (local sign-in) and the "sign out and sign in again" part of 5 have no action; do them in the UI. `e2e/app.e2e.ts` covers them.
 
@@ -122,7 +124,7 @@ The agent works through the roles and names in the page's semantic tree, never b
 - Workspace: the workspace button at the top left is named after the current workspace (**Personal Workspace** or a team's name); the menu that opens has `menuitem`s: **Create new workspace**, the personal workspace and each team; the create dialog is a `dialog` with a text box.
 - Collections and requests: the **New** button creates a collection, and the text box in its dialog takes the name; the request URL bar is a text box named "Enter a URL", and **Send** is a button.
 - **History**, **Environments** and the other items on the left are buttons.
-- Toolbox: **工具箱 Toolbox** at the bottom right is a button; it opens a `region` named "工具箱 Toolbox panel" with four `tab`s; the echo URL ("回显地址 Echo URL"), the echo result, the URL, the saved requests, the statistics, the monitor name and URL and the file to import are named inputs, selects or result areas; the buttons have Chinese and English side by side in their names, such as "导出全部集合 Export all collections", "导入所选文件 Import the selected file", "开始运行 Run", "添加监控 Add monitor", "试一下 Try it" and "填入请求栏 Use in request bar"; each monitor has "Check now name" and "Delete name" buttons; status text is a paragraph with `aria-live="polite"`.
+- Toolbox: **工具箱 Toolbox** at the bottom right is a button; it opens a `region` named "工具箱 Toolbox panel" with four `tab`s; the echo URL ("回显地址 Echo URL"), the echo result, the URL, the saved requests, the statistics, the monitor name and URL and the file to import are named inputs, selects or result areas; **新窗口 New window** (the button at the bottom of the panel; it opens a second window in Dopame); the buttons have Chinese and English side by side in their names, such as "导出全部集合 Export all collections", "导入所选文件 Import the selected file", "开始运行 Run", "添加监控 Add monitor", "试一下 Try it" and "填入请求栏 Use in request bar"; each monitor has "Check now name" and "Delete name" buttons; status text is a paragraph with `aria-live="polite"`.
 
 The end-to-end tests (`e2e/`) find controls by these roles and names.
 ## What was changed from upstream, and why
@@ -136,7 +138,7 @@ The end-to-end tests (`e2e/`) find controls by these roles and names.
 | Database | `src/db.js` + `migrations/` | PGlite (PostgreSQL in WebAssembly, with pg_trgm), data in `pgdata/` of the app's data folder; it applies upstream's 22 Prisma migrations at start; in-memory connections, no port |
 | Request relay | `src/proxy.js` | A proxyscotch-compatible relay: the page hands requests to the backend, which sends them, so CORS does not apply; requests to the app's own address (mock servers, local echo) go over the app's socket |
 | Toolbox backend | `src/tools.js` | Local echo and monitors |
-| Agent actions | `src/page/actions.js` → `web/dopame-actions.js` | 11 actions |
+| Agent actions | `src/page/actions.js` → `web/dopame-actions.js` | 12 actions |
 | Toolbox UI | `src/page/toolbox.js` → `web/dopame-toolbox.js` | The panel of the four new features |
 
 ### Patches (`patches/`, applied to `upstream/` in order, conventional commit messages)
@@ -174,14 +176,14 @@ It copies `upstream/` to `.build/hoppscotch`, applies `patches/`, writes `.env` 
 
 ## End-to-end tests
 
-13 tests in `e2e/`, run in the real runtime (`acdev test`). Each starts with an empty data folder, so each also covers a first start:
+14 tests in `e2e/`, run in the real runtime (`acdev test`). Each starts with an empty data folder, so each also covers a first start:
 
 | File | Tests |
 |---|---|
 | `app.e2e.ts` | 1 to 5: the five core functions |
 | `actions.e2e.ts` | calling and sending before sign-in; collections, requests, environments, mock server and history made by the agent, with the window showing them at once; a team, switching workspace, and the team's collections and environments |
 | `features.e2e.ts` | local echo; export then import; repeat runner; monitors |
-| `readme-actions.e2e.ts` | the action table: calls the 17 steps of "How to test each action" in order; every result is the one the table gives |
+| `readme-actions.e2e.ts` | the action table: calls the 18 steps of "How to test each action" in order; every result is the one the table gives; another test clicks the Toolbox's "New window" button and sees no forbidden error |
 
 ```sh
 acdev test
@@ -205,12 +207,12 @@ acdev test
 
 ## Known issues
 
-- **Two real windows cannot be checked in `acdev test`**: it runs one app window at a time and cannot open a second one. "The other window" in core functions 1 and 2 is a second client of the same backend in the tests (the page sends GraphQL requests itself, exactly what a second Hoppscotch window sends). Two real windows can only be checked by hand in Dopame.
+- **Two real windows could not be checked, and a second window does not open in the VM either**: `acdev test` runs one app window at a time and cannot open a second one; in a VM on the `dopameos-20261205` image, even apps that declare the `open` capability (trek, agar-io-clone) get no second window from `open`, because the platform closes the only window and opens it again (a platform issue, not the app's). This app declares `open` too (`capabilities.open` in the config), has a **New window** button in the Toolbox and the `open_new_window` action, and on this image it does not open a second window either. "The other window" in core functions 1 and 2 was checked with a second client of the same backend (the page sends GraphQL requests itself, exactly what a second Hoppscotch window sends).
 - **Requests to the internet need the internet**: the app's backend sends them, so a public address needs this computer to be online; the local echo, mock servers and addresses on this computer do not. Offline, sign-in, collections, environments, history and monitors of local addresses work as usual.
 - **Signing in takes a click**: the app does not sign in on its own at the first start; click "Login" at the top right, then "Continue on this computer" (no password, no e-mail). On the first start the backend sets up the database and restarts itself once, so the page is blank for a few seconds.
 - **Only the local account**: no e-mail sign-in, no OAuth, no invitation mails, and no sync with hoppscotch.io.
 - **Monitors run only while the app is open**: they stop when it is closed and go on the next time it is opened.
-- On the public Dopame images up to 2026-12-05 (acdes 0.2.1), backend data under the app data folder is not kept after quit (the database `pgdata/` and `monitors.json` live there), and the app memory cap is only 1 GiB (this app sets `heapMb: 1024`, 4 × that is 4 GiB, see "What is shipped and how it talks"); FAQ Q22 says the review image fixed both.
+- Data: closing and reopening the app keeps its data (the database and monitors in the app data folder). Verified in a Dopame VM (image dopameos-20261205: the data was there after quitting the app and after restarting the session). Memory: without heapMb the cap is 1 GiB, with heapMb: 1024 it is 4 GiB (FAQ Q19); this app sets `heapMb: 1024`, so the cap is 4 GiB.
 
 ## AI tools
 

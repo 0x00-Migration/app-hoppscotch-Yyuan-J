@@ -2,7 +2,7 @@
 
 中文 | [English](README.en.md)
 
-> 状态：迁移完成，待主办方验收。用 acdev 1.2.3 打包通过（`acdev check`、`acdev build`），13 个端到端测试在真实运行时里连续跑两遍，全部通过（见「端到端测试」）。
+> 状态：迁移完成，待主办方验收。用 acdev 1.2.3 打包通过（`acdev check`、`acdev build`），14 个端到端测试在真实运行时里连续跑两遍，全部通过（见「端到端测试」）。
 
 把 [Hoppscotch](https://github.com/hoppscotch/hoppscotch)（开源的 Postman）做成 Dopame 应用：发 HTTP 和 GraphQL 请求，存进集合，用环境变量，建团队工作区，起 Mock 服务器，看历史。登录、数据库和后端都在应用自己里面，数据存在这台电脑上，不用联网，不用装 PostgreSQL、Docker 或别的服务。
 
@@ -31,7 +31,7 @@ acdev install        # 装进 Dopame OS
 - 左边「集合」里新建集合、保存请求；中间写地址点「发送」；右边看响应。
 - 左上角工作区菜单可以建团队，团队有自己的集合和环境。
 - 右下角「工具箱 Toolbox」里有四个本应用新加的功能（见下面「新功能」）。
-- 对 Dopame 里的总管（系统 agent）说话也行，它能调用 11 个 action（见「总管能调用」）。
+- 对 Dopame 里的总管（系统 agent）说话也行，它能调用 12 个 action（见「总管能调用」）。
 
 ## 五个核心功能和验证步骤
 
@@ -68,7 +68,7 @@ acdev install        # 装进 Dopame OS
 
 ## 总管能调用（actions）
 
-`acde.config.jsonc` 里声明了 11 个 action，页面用 `acde:actions` 回答（`src/page/actions.js`）。每个动作做的事和在窗口里做一样：通过窗口自己用的后端接口，所以窗口里立刻看到结果，不用刷新。还没登录时，action 会自己用本机账号登录。`team` 参数是团队工作区的名字或 id；不写就是个人工作区。
+`acde.config.jsonc` 里声明了 12 个 action，页面用 `acde:actions` 回答（`src/page/actions.js`）。每个动作做的事和在窗口里做一样：通过窗口自己用的后端接口，所以窗口里立刻看到结果，不用刷新。还没登录时，action 会自己用本机账号登录。`team` 参数是团队工作区的名字或 id；不写就是个人工作区。
 
 | action | 做什么 | 只读 | 会删改数据 | 参数 |
 |---|---|---|---|---|
@@ -83,8 +83,9 @@ acdev install        # 装进 Dopame OS
 | `switch_workspace` | 让窗口显示某个工作区（点工作区菜单） | 否 | 否 | `name`（`personal` 或团队名） |
 | `create_mock_server` | 给集合建 Mock 服务器，返回它的地址 | 否 | 否 | `name`、`collection`（必填）、`delayInMs`、`isPublic`、`team` |
 | `read_history` | 最近发出的请求：方法、地址、状态码、耗时、时间，新的在前 | 是 | 否 | `limit`（1 到 100，默认 20） |
+| `open_new_window` | 打开应用的第二个窗口（同工具箱里的「新窗口」按钮） | 否 | 否 | 无 |
 
-这 11 个 action 都不会删改已有的数据：新建类的只新增（`save_request` 同名也是再存一份，不覆盖），`send_request` 只多写一条历史，`switch_workspace` 只换窗口显示的工作区。所以没有 action 带 `"destructive": true`，都直接执行；带这个标记（「会删改数据：是」）的 action，Dopame 会先弹出系统确认框，由用户确认后才执行（FAQ Q22）。
+这 12 个 action 都不会删改已有的数据：新建类的只新增（`save_request` 同名也是再存一份，不覆盖），`send_request` 只多写一条历史，`switch_workspace` 只换窗口显示的工作区。所以没有 action 带 `"destructive": true`，都直接执行；带这个标记（「会删改数据：是」）的 action，Dopame 会先弹出系统确认框，由用户确认后才执行（FAQ Q22）。
 
 名字对不上时返回 `invalid_args`，并列出有哪些可选（例如 `no collection Nope: must be one of ...`）。
 
@@ -111,6 +112,7 @@ acdev install        # 装进 Dopame OS
 | 15 | `switch_workspace` | 3. 切到团队 | `{"name":"Backend team"}` | `current` 是 `Backend team`；窗口的工作区按钮变成 `Backend team`，集合里能看到 `Team API` |
 | 16 | `switch_workspace` | 3. 切回个人 | `{"name":"personal"}` | `current` 是个人工作区（界面上叫「个人工作区」）；窗口里看不到 `Team API` |
 | 17 | `switch_workspace` | 出错时 | `{"name":"Nowhere"}` | 错误 `invalid_args`，说明里写 `must be one of personal, Backend team` |
+| 18 | `open_new_window` | 两个窗口（核心功能 1、2） | `{}` | 在 Dopame 里打开第二个窗口；`acdev test` 的单应用会话开不了，回答是带原因的错误（`apps.open is not supported in this session`），不是「forbidden」 |
 
 核心功能 1（本机登录）和 5 里的「退出再登录」没有 action，要在界面里点；`e2e/app.e2e.ts` 覆盖了它们。
 
@@ -122,7 +124,7 @@ acdev install        # 装进 Dopame OS
 - 工作区：左上角的工作区按钮名字是当前工作区（**个人工作区** Personal Workspace，或团队名）；点开后菜单项是 `menuitem`，有 **创建新工作区**（Create new workspace）、个人工作区、每个团队；新建对话框是 `dialog`，里面是文本框。
 - 集合和请求：**新建**（New）按钮建集合，对话框里的文本框填名字；请求地址栏是名字为「输入 URL」（Enter a URL）的文本框，**发送**（Send）是按钮。
 - 左边的 **历史**（History）、**环境**（Environments）等是按钮。
-- 工具箱：右下角 **工具箱 Toolbox** 是按钮；打开后是名字为「工具箱 Toolbox panel」的 `region`，里面四个标签页是 `tab`；回显地址（「回显地址 Echo URL」）、回显结果、地址（「地址 URL」）、已保存的请求、统计、监控的名称和地址、要导入的文件，都是有名字的输入框、下拉框或结果区域；按钮的名字是中英文并排的，如「导出全部集合 Export all collections」、「导入所选文件 Import the selected file」、「开始运行 Run」、「添加监控 Add monitor」、「试一下 Try it」、「填入请求栏 Use in request bar」；每个监控有「Check now 名称」和「Delete 名称」按钮；状态文字是 `aria-live="polite"` 的段落。
+- 工具箱：右下角 **工具箱 Toolbox** 是按钮；打开后是名字为「工具箱 Toolbox panel」的 `region`，里面四个标签页是 `tab`；回显地址（「回显地址 Echo URL」）、回显结果、地址（「地址 URL」）、已保存的请求、统计、监控的名称和地址、要导入的文件，都是有名字的输入框、下拉框或结果区域；**新窗口 New window**（工具箱面板底部的按钮，在 Dopame 里打开第二个窗口）；按钮的名字是中英文并排的，如「导出全部集合 Export all collections」、「导入所选文件 Import the selected file」、「开始运行 Run」、「添加监控 Add monitor」、「试一下 Try it」、「填入请求栏 Use in request bar」；每个监控有「Check now 名称」和「Delete 名称」按钮；状态文字是 `aria-live="polite"` 的段落。
 
 端到端测试（`e2e/`）按这些角色和名字找控件。
 
@@ -137,7 +139,7 @@ acdev install        # 装进 Dopame OS
 | 数据库 | `src/db.js` + `migrations/` | PGlite（WebAssembly 版 PostgreSQL，带 pg_trgm），数据在应用数据目录的 `pgdata/`；启动时执行 upstream 的 22 个 Prisma 迁移；用内存里的连接，不开端口 |
 | 请求中转 | `src/proxy.js` | proxyscotch 协议的中转：页面把请求交给后端发，绕过 CORS；发给应用自己地址（Mock 服务器、本地回显）的请求走应用的套接字 |
 | 工具箱后端 | `src/tools.js` | 本地回显、定时监控 |
-| 总管 action | `src/page/actions.js` → `web/dopame-actions.js` | 11 个 action |
+| 总管 action | `src/page/actions.js` → `web/dopame-actions.js` | 12 个 action |
 | 工具箱界面 | `src/page/toolbox.js` → `web/dopame-toolbox.js` | 四个新功能的面板 |
 
 ### 补丁（`patches/`，按顺序打在 `upstream/` 上，提交格式 conventional commits）
@@ -175,14 +177,14 @@ bun scripts/build.mjs
 
 ## 端到端测试
 
-`e2e/` 里 13 个测试，在真实运行时里跑（`acdev test`），每个测试都从空的数据目录开始，所以每个也覆盖了第一次启动：
+`e2e/` 里 14 个测试，在真实运行时里跑（`acdev test`），每个测试都从空的数据目录开始，所以每个也覆盖了第一次启动：
 
 | 文件 | 测试 |
 |---|---|
 | `app.e2e.ts` | 1 到 5：五个核心功能 |
 | `actions.e2e.ts` | 还没登录就能调用并发请求；建集合、存请求、建环境、建 Mock、读历史，窗口里立刻看到；建团队、切换工作区、团队里的集合和环境 |
 | `features.e2e.ts` | 本地回显；导出再导入；重复运行；定时监控 |
-| `readme-actions.e2e.ts` | 动作表：按「每个动作怎么测」一步步调用 17 步，每步结果都和表里写的一样 |
+| `readme-actions.e2e.ts` | 动作表：按「每个动作怎么测」一步步调用 18 步，每步结果都和表里写的一样；另有一个测试点工具箱的「新窗口」按钮，不报 forbidden |
 
 ```sh
 acdev test
@@ -206,12 +208,12 @@ acdev test
 
 ## 已知问题
 
-- **两个真实窗口在 `acdev test` 里验证不了**：`acdev test` 一次只能运行一个应用窗口，开不了第二个窗口。核心功能 1、2 里「另一个窗口」，测试里用同一个后端的第二个客户端代替（页面自己发 GraphQL 请求，和第二个 Hoppscotch 窗口发的一样）。真实的两个窗口只能在 Dopame 里手动验证。
+- **两个真实窗口没能验证，虚拟机里第二个窗口也打不开**：`acdev test` 一次只能运行一个应用窗口，开不了第二个窗口；在 `dopameos-20261205` 镜像的虚拟机里验证过，连已声明 `open` 能力的应用（trek、agar-io-clone）调用 `open` 也开不出第二个窗口，平台的做法是把唯一的窗口关掉再重开（平台问题，不是应用的问题）。本应用也声明了 `open`（配置里 `capabilities.open`），工具箱有 **新窗口** 按钮、总管有 `open_new_window`，在这个镜像上同样开不出第二个窗口。核心功能 1、2 里「另一个窗口」，是用同一个后端的第二个客户端验证的（页面自己发 GraphQL 请求，和第二个 Hoppscotch 窗口发的一样）。
 - **发到外网的请求需要联网**：请求由应用的后端发出，发到公网地址要这台电脑能上网；本地回显、Mock 服务器、发到本机的地址不用联网。没有联网时，登录、集合、环境、历史、监控本机地址都照常用。
 - **登录要点一下**：第一次打开不会自动登录，要点右上角「登录」→「在这台电脑上登录」（没有密码、不用邮箱）。第一次启动后端要初始化数据库并自己重启一次，页面空白几秒。
 - **只有本机账号**：没有邮箱登录、OAuth 和邀请邮件，也不能和 hoppscotch.io 同步。
 - **监控只在应用开着时发**：关掉应用后停止，下次打开会接着发。
-- 在 2026-12-05 之前的公开 Dopame 镜像（acdes 0.2.1）上，应用数据目录里的后端数据退出应用后不保留（数据库 `pgdata/`、`monitors.json` 都在这里），应用内存上限也只有 1 GiB（本应用设了 `heapMb: 1024`，4 倍即 4 GiB，见「随包带的程序和通信方式」）；FAQ Q22 说评审镜像已修好这两点。
+- 数据：关掉应用再打开，数据还在（应用数据目录里的数据库和监控设置）。已在 Dopame 虚拟机里验证（镜像 dopameos-20261205：退出应用后、重启会话后数据都在）。内存：不设 heapMb 时上限是 1 GiB，设 heapMb: 1024 是 4 GiB（FAQ Q19）；本应用设了 `heapMb: 1024`，内存上限是 4 GiB。
 
 ## AI 工具
 

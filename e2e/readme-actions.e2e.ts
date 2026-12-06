@@ -86,4 +86,21 @@ test('the README action table: every step gives the result it says', async ({ ap
 
   // 17 a wrong name is an error that says what is there
   expect(JSON.stringify(await actionError(acde!, 'switch_workspace', { name: 'Nowhere' }))).toMatch(/must be one of personal, Backend team/)
+
+  // 18 open_new_window: this single-app session cannot show a second window, so the answer is
+  // either ok or an error that says why, never a forbidden one (the app has the "open" capability)
+  const second: any = await acde!.action('hoppscotch', 'open_new_window', {})
+  expect(second.ok === true || typeof second.error?.message === 'string').toBe(true)
+  expect(String(second.error?.message ?? '')).not.toMatch(/forbidden|not allowed|permission/i)
 }, 240000)
+
+test('Toolbox > New window: the button has a name and answers without a forbidden error', async ({ app }) => {
+  await signIn(app!)
+  await app!.getByRole('button', { name: /Toolbox/ }).click()
+  const panel = app!.getByRole('region', { name: /Toolbox panel/ })
+  await expect(panel).toBeVisible()
+  await panel.getByRole('button', { name: /^新窗口 New window$/ }).click()
+  // acdev test cannot show a second window: the panel says so, and never "forbidden"
+  await expect(panel.getByText(/A second window cannot be opened here/)).toBeVisible({ timeout: 15000 })
+  await expect(panel.getByText(/forbidden|not allowed|permission/i)).toHaveCount(0)
+}, 120000)

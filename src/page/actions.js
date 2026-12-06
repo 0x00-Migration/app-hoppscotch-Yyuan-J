@@ -248,7 +248,18 @@ const variablesOf = (variables) => {
 	);
 };
 
+// A second window of this app (the "open" capability in acde.config.jsonc). It throws when the
+// runtime cannot open one (for example the single-app session of acdev test).
+const openNewWindow = async () => {
+	const { open } = await import("acde:open");
+	const opened = await open("hoppscotch");
+	return opened?.window?.id ?? null;
+};
+
 const handlers = {
+	async open_new_window() {
+		return { opened: true, window: await openNewWindow() };
+	},
 	async send_request({ method, url, headers, body, contentType, saveToHistory = true }) {
 		await signedIn();
 		const request = buildRequest({ name: url, method, url, headers, body, contentType });
@@ -390,7 +401,7 @@ const handlers = {
 	},
 };
 
-window.hoppscotchDopame = { gql, send, signedIn, buildRequest, collectionTree, flatten, handlers };
+window.hoppscotchDopame = { openNewWindow, gql, send, signedIn, buildRequest, collectionTree, flatten, handlers };
 
 import("acde:actions")
 	.then((module) => {

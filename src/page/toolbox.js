@@ -91,6 +91,8 @@ const css = `
 #dopame-toolbox .act.main { background: var(--accent-color, #6366f1); border-color: transparent; color: var(--accent-contrast-color, #fff); }
 #dopame-toolbox .act.main:hover { background: var(--accent-dark-color, #4f46e5); }
 #dopame-toolbox .act.main .en { opacity: .85; }
+#dopame-toolbox .foot { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-top: 1px solid var(--divider-color, #f3f4f6); }
+#dopame-toolbox .foot .status { flex: 1 1 auto; min-width: 0; }
 #dopame-toolbox .status { margin: 0; min-height: 0; font-size: 12px; }
 #dopame-toolbox .status:empty, #dopame-toolbox pre:empty { display: none; }
 #dopame-toolbox pre { margin: 0; padding: 8px; max-height: 200px; overflow: auto; white-space: pre-wrap; word-break: break-all; font: 11px/1.5 ui-monospace, Consolas, monospace;
@@ -449,7 +451,19 @@ const start = () => {
 		[["定时监控", "Monitors"], monitorPage()],
 	];
 	const tabs = h("div", { class: "tabs", role: "tablist" });
-	const panel = h("section", { id: "dopame-toolbox", role: "region", "aria-label": "工具箱 Toolbox panel", hidden: true }, tabs, ...pages.map(([, p]) => p));
+	// A second window of the app (acde:open, the "open" capability); acdev test cannot show one.
+	const windowStatus = h("p", { class: "status", "aria-live": "polite" });
+	const windowFoot = h("div", { class: "foot" },
+		button("新窗口", "New window", async () => {
+			windowStatus.textContent = "";
+			try {
+				await (await hook()).openNewWindow();
+			} catch (error) {
+				windowStatus.textContent = `这里打不开第二个窗口 A second window cannot be opened here: ${error?.message ?? error}`;
+			}
+		}),
+		windowStatus);
+	const panel = h("section", { id: "dopame-toolbox", role: "region", "aria-label": "工具箱 Toolbox panel", hidden: true }, tabs, ...pages.map(([, p]) => p), windowFoot);
 	let timer = null;
 	const select = (index) => {
 		pages.forEach(([, p], i) => (p.hidden = i !== index));
