@@ -388,6 +388,38 @@ const handlers = {
 		return { mockServer: { id: m.id, name: m.name, url: m.serverUrlPathBased, isActive: m.isActive, isPublic: m.isPublic, delayInMs: m.delayInMs, collection: target.path } };
 	},
 
+	async delete_collection({ collection, team }) {
+		await signedIn();
+		const t = await teamOf(team);
+		const target = await findCollection(collection, t);
+		const mutation = t
+			? "mutation($id: ID!) { deleteCollection(collectionID: $id) }"
+			: "mutation($id: ID!) { deleteUserCollection(userCollectionID: $id) }";
+		const result = await gql(mutation, { id: target.id });
+		const deleted = t ? result.deleteCollection : result.deleteUserCollection;
+		if (!deleted) throw new Error(`could not delete the collection ${target.path}`);
+		return { deleted: { id: target.id, collection: target.path, requests: target.requests.length }, ...(t ? { team: t.name } : {}) };
+	},
+
+	async delete_environment({ environment, team }) {
+		await signedIn();
+		const t = await teamOf(team);
+		let list;
+		if (t) {
+			const { team: found } = await gql("query($t: ID!) { team(teamID: $t) { teamEnvironments { id name } } }", { t: t.id });
+			list = found.teamEnvironments;
+		} else {
+			list = (await gql("{ me { environments { id name } } }")).me.environments;
+		}
+		const found = list.find((e) => e.id === environment) || list.find((e) => e.name === environment);
+		if (!found) throw new Error(`no environment ${environment}: must be one of ${list.map((e) => e.name).join(", ") || "(none)"}`);
+		const result = t
+			? (await gql("mutation($id: ID!) { deleteTeamEnvironment(id: $id) }", { id: found.id })).deleteTeamEnvironment
+			: (await gql("mutation($id: ID!) { deleteUserEnvironment(id: $id) }", { id: found.id })).deleteUserEnvironment;
+		if (!result) throw new Error(`could not delete the environment ${found.name}`);
+		return { deleted: { id: found.id, environment: found.name }, ...(t ? { team: t.name } : {}) };
+	},
+
 	async read_history({ limit = 20 } = {}) {
 		await signedIn();
 		const take = Math.max(1, Math.min(100, Number(limit) || 20));
@@ -414,7 +446,7 @@ import("acde:actions")
 					return { ok: true, output: await run(args || {}) };
 				} catch (error) {
 					const message = String(error?.message || error);
-					const code = /must be one of|is required|no collection|no team|no workspace/.test(message) ? "invalid_args" : "failed";
+					const code = /must be one of|is required|no collection|no environment|no team|no workspace/.test(message) ? "invalid_args" : "failed";
 					return { error: { code, message } };
 				}
 			});

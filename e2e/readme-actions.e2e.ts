@@ -87,7 +87,18 @@ test('the README action table: every step gives the result it says', async ({ ap
   // 17 a wrong name is an error that says what is there
   expect(JSON.stringify(await actionError(acde!, 'switch_workspace', { name: 'Nowhere' }))).toMatch(/must be one of personal, Backend team/)
 
-  // 18 open_new_window: this single-app session cannot show a second window, so the answer is
+  // 18 delete_environment (destructive): the environment is gone, a wrong name says what is there
+  expect(JSON.stringify(await actionError(acde!, 'delete_environment', { environment: 'Nope' }))).toMatch(/must be one of Staging/)
+  expect((await action(acde!, 'delete_environment', { environment: 'Staging' })).deleted.environment).toBe('Staging')
+  expect((await action(acde!, 'list_environments')).environments).toEqual([])
+
+  // 19 delete_collection (destructive): the collection and its request are gone, the window drops it
+  const gone = await action(acde!, 'delete_collection', { collection: 'Shop API' })
+  expect(gone.deleted).toMatchObject({ collection: 'Shop API', requests: 1 })
+  expect((await action(acde!, 'list_collections')).collectionCount).toBe(0)
+  await expect(app!.getByText('Shop API', { exact: true })).toHaveCount(0, { timeout: 15000 })
+
+  // 20 open_new_window: this single-app session cannot show a second window, so the answer is
   // either ok or an error that says why, never a forbidden one (the app has the "open" capability)
   const second: any = await acde!.action('hoppscotch', 'open_new_window', {})
   expect(second.ok === true || typeof second.error?.message === 'string').toBe(true)

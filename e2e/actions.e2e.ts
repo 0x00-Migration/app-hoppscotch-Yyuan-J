@@ -88,6 +88,20 @@ test('the agent creates collections, requests, environments and mock servers, an
   // Wrong names are told what is there.
   expect(JSON.stringify(await actionError(acde!, 'save_request', { collection: 'Nope', name: 'x', url: ECHO }))).toMatch(/must be one of Agent shop/)
   expect(JSON.stringify(await actionError(acde!, 'create_collection', { name: 'x', team: 'Nobody' }))).toMatch(/no team/)
+
+  // The destructive actions: an unknown name is told what is there, then the delete removes the
+  // environment, and the collection with its sub-collection and requests.
+  expect(JSON.stringify(await actionError(acde!, 'delete_environment', { environment: 'Nope' }))).toMatch(/must be one of Staging/)
+  const delEnv = await action(acde!, 'delete_environment', { environment: 'Staging' })
+  expect(delEnv.deleted.environment).toBe('Staging')
+  expect((await action(acde!, 'list_environments')).environments).toEqual([])
+  expect(JSON.stringify(await actionError(acde!, 'delete_collection', { collection: 'Nope' }))).toMatch(/must be one of Agent shop/)
+  const delCol = await action(acde!, 'delete_collection', { collection: 'Agent shop' })
+  expect(delCol.deleted.collection).toBe('Agent shop')
+  const after = await action(acde!, 'list_collections')
+  expect(after.collectionCount).toBe(0)
+  expect(after.requestCount).toBe(0)
+  await expect(app!.getByText('Agent shop', { exact: true })).toHaveCount(0, { timeout: 15000 })
 }, 180000)
 
 test('the agent makes a team, switches workspace in the window and works in it', async ({ app, acde }) => {
@@ -121,4 +135,10 @@ test('the agent makes a team, switches workspace in the window and works in it',
   await wait(1500)
   await expect(app!.getByText('Team API', { exact: true })).toHaveCount(0)
   expect(JSON.stringify(await actionError(acde!, 'switch_workspace', { name: 'Nowhere' }))).toMatch(/must be one of personal, Platform/)
+
+  // The destructive actions work in a team workspace too.
+  expect((await action(acde!, 'delete_environment', { environment: 'Prod', team: 'Platform' })).deleted.environment).toBe('Prod')
+  expect((await action(acde!, 'list_environments', { team: 'Platform' })).environments).toEqual([])
+  expect((await action(acde!, 'delete_collection', { collection: 'Team API', team: 'Platform' })).team).toBe('Platform')
+  expect((await action(acde!, 'list_collections', { team: 'Platform' })).collectionCount).toBe(0)
 }, 180000)

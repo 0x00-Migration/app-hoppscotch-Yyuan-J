@@ -160,6 +160,36 @@
       "annotations": { "readOnly": true }
     },
     {
+      "name": "delete_collection",
+      "description": "Delete a collection with everything in it: its sub-collections, saved requests and mock servers. This cannot be undone.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "collection": { "type": "string", "description": "A collection's name, path (Shop/Orders) or id" },
+          "team": { "type": "string", "description": "A team workspace's name or id (default: personal)" }
+        },
+        "required": ["collection"],
+        "additionalProperties": false
+      },
+      // The collection, its sub-collections and its requests are removed for good.
+      "annotations": { "destructive": true }
+    },
+    {
+      "name": "delete_environment",
+      "description": "Delete an environment and its variables. This cannot be undone.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "environment": { "type": "string", "description": "An environment's name or id" },
+          "team": { "type": "string", "description": "A team workspace's name or id (default: personal)" }
+        },
+        "required": ["environment"],
+        "additionalProperties": false
+      },
+      // The environment and its variables are removed for good.
+      "annotations": { "destructive": true }
+    },
+    {
       "name": "open_new_window",
       "description": "Open a second window of the app (the same as the Toolbox's New window button). Two windows share the signed-in account and see each other's changes.",
       "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
