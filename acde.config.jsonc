@@ -15,6 +15,8 @@
   "size": [1280, 820],
   // Two windows of the app share the signed-in account and see each other's changes.
   "multiple": true,
+  // The backend (PGlite and the NestJS server) uses about 1 GiB; heapMb 1024 lifts the memory limit to 4 GiB (FAQ Q19).
+  "heapMb": 1024,
   // fs: the toolbox saves exported collections in Downloads (acde:fs).
   "capabilities": { "fs": { "roots": ["downloads"] } },
   // What the system agent can do in the app (src/page/actions.js): each does what the same
