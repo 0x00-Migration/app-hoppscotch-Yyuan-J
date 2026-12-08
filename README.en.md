@@ -2,7 +2,7 @@
 
 [中文](README.md) | English
 
-> Status: migration finished, waiting for the organizers' review. It packages with acdev 1.2.3 (`acdev check`, `acdev build`), and the 14 end-to-end tests pass twice in a row in the real runtime (see "End-to-end tests").
+> Status: migration finished, waiting for the organizers' review. It packages with acdev 1.2.3 (`acdev check`, `acdev build`), and the 15 end-to-end tests pass twice in a row in the real runtime (see "End-to-end tests").
 
 [Hoppscotch](https://github.com/hoppscotch/hoppscotch) (an open-source Postman) as a Dopame app: send HTTP and GraphQL requests, keep them in collections, use environment variables, make team workspaces, run mock servers, read the history. Sign-in, database and backend are inside the app, and the data stays on this computer: no network, no PostgreSQL, no Docker, no other service to install.
 
@@ -31,7 +31,7 @@ How it is used:
 - "Collections" on the left: make collections and save requests; type the address in the middle and press "Send"; read the response on the right.
 - The workspace menu at the top left makes teams; a team has its own collections and environments.
 - "工具箱 Toolbox" at the bottom right holds the four features this app adds (see "New features").
-- The system agent in Dopame can use the app too, through 12 actions (see "Agent actions").
+- The system agent in Dopame can use the app too, through 14 actions (see "Agent actions").
 
 ## The five core functions and how to check them
 
@@ -66,9 +66,28 @@ Why these: they fill gaps that matter most on Dopame, which is local, offline, a
 4. **Monitors (定时监控)**: every N seconds (at least 5) the backend itself sends a request and records whether it is up, the status, the time and the uptime. It goes on when the panel is closed, is kept in `monitors.json` in the app's data folder, and continues after the app restarts. "Check now" and "Delete" are on each monitor.
    - Check: add a monitor on the local echo with 5 seconds; without clicking anything the count after the uptime keeps growing; a monitor on `?status=500` shows `DOWN`.
 
+## Screenshots
+
+The main screen after sign-in, collections and requests, and a response, at 1280x800 and 800x600; below, the four Toolbox features (one image each at 1280x800 and 800x600). All were taken in the local runtime of `acdev test`.
+
+![Main screen after sign-in](docs/screenshots/main-signed-in-1280x800.png)
+
+![Collections and requests](docs/screenshots/main-collections-1280x800.png)
+
+![Sending a request and reading the response](docs/screenshots/main-request-response-1280x800.png)
+
+![The small 800x600 window](docs/screenshots/main-request-response-800x600.png)
+
+| Toolbox | 1280x800 | 800x600 |
+|---|---|---|
+| Local echo | ![Local echo](docs/screenshots/toolbox-echo-filled-1280x800-v3.png) | ![Local echo 800x600](docs/screenshots/toolbox-echo-filled-800x600-v3.png) |
+| Export and import | ![Export and import](docs/screenshots/toolbox-export-filled-1280x800-v2.png) | ![Export and import 800x600](docs/screenshots/toolbox-export-filled-800x600-v2.png) |
+| Repeat runner | ![Repeat runner](docs/screenshots/toolbox-runner-filled-1280x800-v2.png) | ![Repeat runner 800x600](docs/screenshots/toolbox-runner-filled-800x600-v2.png) |
+| Monitors | ![Monitors](docs/screenshots/toolbox-monitors-filled-1280x800-v2.png) | ![Monitors 800x600](docs/screenshots/toolbox-monitors-filled-800x600-v2.png) |
+
 ## Agent actions
 
-`acde.config.jsonc` declares 12 actions, which the page answers through `acde:actions` (`src/page/actions.js`). Each does what the same thing does in the window, through the backend interfaces the window itself uses, so the open window shows the result at once without a reload. When nobody has signed in yet, an action signs in as the local account itself. `team` is the name or id of a team workspace; without it the action works in the personal workspace.
+`acde.config.jsonc` declares 14 actions, which the page answers through `acde:actions` (`src/page/actions.js`). Each does what the same thing does in the window, through the backend interfaces the window itself uses, so the open window shows the result at once without a reload. When nobody has signed in yet, an action signs in as the local account itself. `team` is the name or id of a team workspace; without it the action works in the personal workspace.
 
 | action | What it does | Read only | Changes or deletes data | Parameters |
 |---|---|---|---|---|
@@ -83,9 +102,11 @@ Why these: they fill gaps that matter most on Dopame, which is local, offline, a
 | `switch_workspace` | Makes the window show a workspace (clicks the workspace menu) | no | No | `name` (`personal` or a team's name) |
 | `create_mock_server` | Creates a mock server for a collection and returns its address | no | No | `name`, `collection` (required), `delayInMs`, `isPublic`, `team` |
 | `read_history` | The latest requests: method, URL, status, duration, time, newest first | yes | No | `limit` (1 to 100, default 20) |
+| `delete_collection` | Deletes a collection with its sub-collections, saved requests and their mock servers. **It cannot be undone** | no | **Yes** | `collection` (required; name, path `Shop/Orders` or id), `team` |
+| `delete_environment` | Deletes an environment and its variables. **It cannot be undone** | no | **Yes** | `environment` (required; name or id), `team` |
 | `open_new_window` | Opens a second window of the app (the same as the Toolbox's "New window" button) | no | No | none |
 
-None of these 12 actions changes or deletes existing data: the create actions only add (`save_request` with the same name saves another copy, nothing is overwritten), `send_request` only adds a history entry, and `switch_workspace` only changes which workspace the window shows. So no action carries `"destructive": true`; an action marked that way would stop at a system confirm dialog in Dopame before running (FAQ Q22), the others run directly.
+`delete_collection` and `delete_environment` delete data and carry `"destructive": true` in `acde.config.jsonc`: Dopame stops at a system confirm dialog and runs them only after the user confirms (FAQ Q22). The other 12 actions do not change or delete existing data: the create actions only add (`save_request` with the same name saves another copy, nothing is overwritten), `send_request` only adds a history entry, and `switch_workspace` only changes which workspace the window shows, so they run directly. A name that does not match gives `invalid_args` with the list of choices, like every other action, so nothing else is deleted by mistake.
 
 A name that does not exist is answered with `invalid_args`, listing what exists (for example `no collection Nope: must be one of ...`). Buttons, inputs, menu items and tabs in the UI have names, so the agent can also click through the UI.
 
@@ -112,7 +133,9 @@ Call them in this order on a freshly installed app. You do not have to click "Lo
 | 15 | `switch_workspace` | 3. switch to the team | `{"name":"Backend team"}` | `current` is `Backend team`; the workspace button of the window reads `Backend team` and the collections show `Team API` |
 | 16 | `switch_workspace` | 3. switch back | `{"name":"personal"}` | `current` is the personal workspace ("Personal Workspace" in the UI); `Team API` is no longer shown |
 | 17 | `switch_workspace` | errors | `{"name":"Nowhere"}` | error `invalid_args` saying `must be one of personal, Backend team` |
-| 18 | `open_new_window` | two windows (core functions 1, 2) | `{}` | opens a second window in Dopame; the single-app session of `acdev test` cannot, and answers with an error that says why (`apps.open is not supported in this session`), not "forbidden" |
+| 18 | `delete_environment` (deletes data) | 5. environment variables | `{"environment":"Staging"}`; first try `{"environment":"Nope"}` | `Nope` gives `invalid_args` with `must be one of Staging`; for `Staging`, `deleted.environment` is `Staging`; then `list_environments` returns `environments` as `[]` |
+| 19 | `delete_collection` (deletes data) | 2. collections and requests | `{"collection":"Shop API"}` | `deleted.collection` is `Shop API` and `deleted.requests` is `1`; `list_collections` gives `collectionCount` `0`; `Shop API` disappears from the window's Collections without a reload |
+| 20 | `open_new_window` | two windows (core functions 1, 2) | `{}` | opens a second window in Dopame; the single-app session of `acdev test` cannot, and answers with an error that says why (`apps.open is not supported in this session`), not "forbidden" |
 
 Core function 1 (local sign-in) and the "sign out and sign in again" part of 5 have no action; do them in the UI. `e2e/app.e2e.ts` covers them.
 
@@ -121,6 +144,7 @@ Core function 1 (local sign-in) and the "sign out and sign in again" part of 5 h
 The agent works through the roles and names in the page's semantic tree, never by pixel position (names below are for the English interface; the interface follows the system language):
 
 - Sign in: **Login** (top right) is a button, and after it opens, **Continue on this computer**. Patch 0005 fixed the button names: the link buttons of `@hoppscotch/ui` used to have a hard-coded `aria-label="button"`, and now take their name from their text.
+- Control names: many icon buttons of the main screen had only a tooltip and no name. `src/page/a11y.js` writes the tooltip text as their `aria-label` (every button, link or field that has a tooltip but no name); named controls are left alone and the page looks and works the same. `e2e/a11y.e2e.ts` scans the main screen after sign-in and fails on any visible control with no name, or named just `button`.
 - Workspace: the workspace button at the top left is named after the current workspace (**Personal Workspace** or a team's name); the menu that opens has `menuitem`s: **Create new workspace**, the personal workspace and each team; the create dialog is a `dialog` with a text box.
 - Collections and requests: the **New** button creates a collection, and the text box in its dialog takes the name; the request URL bar is a text box named "Enter a URL", and **Send** is a button.
 - **History**, **Environments** and the other items on the left are buttons.
@@ -138,7 +162,8 @@ The end-to-end tests (`e2e/`) find controls by these roles and names.
 | Database | `src/db.js` + `migrations/` | PGlite (PostgreSQL in WebAssembly, with pg_trgm), data in `pgdata/` of the app's data folder; it applies upstream's 22 Prisma migrations at start; in-memory connections, no port |
 | Request relay | `src/proxy.js` | A proxyscotch-compatible relay: the page hands requests to the backend, which sends them, so CORS does not apply; requests to the app's own address (mock servers, local echo) go over the app's socket |
 | Toolbox backend | `src/tools.js` | Local echo and monitors |
-| Agent actions | `src/page/actions.js` → `web/dopame-actions.js` | 12 actions |
+| Agent actions | `src/page/actions.js` → `web/dopame-actions.js` | 14 actions |
+| Control names | `src/page/a11y.js` → `web/dopame-a11y.js` | gives icon-only buttons their tooltip text as `aria-label` (see "The system agent can operate the UI") |
 | Toolbox UI | `src/page/toolbox.js` → `web/dopame-toolbox.js` | The panel of the four new features |
 
 ### Patches (`patches/`, applied to `upstream/` in order, conventional commit messages)
@@ -176,14 +201,15 @@ It copies `upstream/` to `.build/hoppscotch`, applies `patches/`, writes `.env` 
 
 ## End-to-end tests
 
-14 tests in `e2e/`, run in the real runtime (`acdev test`). Each starts with an empty data folder, so each also covers a first start:
+15 tests in `e2e/`, run in the real runtime (`acdev test`). Each starts with an empty data folder, so each also covers a first start:
 
 | File | Tests |
 |---|---|
 | `app.e2e.ts` | 1 to 5: the five core functions |
 | `actions.e2e.ts` | calling and sending before sign-in; collections, requests, environments, mock server and history made by the agent, with the window showing them at once; a team, switching workspace, and the team's collections and environments |
 | `features.e2e.ts` | local echo; export then import; repeat runner; monitors |
-| `readme-actions.e2e.ts` | the action table: calls the 18 steps of "How to test each action" in order; every result is the one the table gives; another test clicks the Toolbox's "New window" button and sees no forbidden error |
+| `a11y.e2e.ts` | after sign-in, every visible button, link and field of the main screen has a name, and none is called just `button` |
+| `readme-actions.e2e.ts` | the action table: calls the 20 steps of "How to test each action" in order; every result is the one the table gives; another test clicks the Toolbox's "New window" button and sees no forbidden error |
 
 ```sh
 acdev test

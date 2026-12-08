@@ -102,7 +102,8 @@ if (!entry.test(page)) throw new Error("web/index.html: the web app's module scr
 // module scripts of the page; acdev bundles them and keeps their acde:* imports external.
 cpSync(join(root, "src", "page", "actions.js"), join(web, "dopame-actions.js"));
 cpSync(join(root, "src", "page", "toolbox.js"), join(web, "dopame-toolbox.js"));
-const scripts = '<script type="module" src="/dopame-actions.js"></script><script type="module" src="/dopame-toolbox.js"></script>';
+cpSync(join(root, "src", "page", "a11y.js"), join(web, "dopame-a11y.js"));
+const scripts = '<script type="module" src="/dopame-actions.js"></script><script type="module" src="/dopame-toolbox.js"></script><script type="module" src="/dopame-a11y.js"></script>';
 writeFileSync(
 	join(web, "index.html"),
 	page.replace(entry, '<script src="/dopame-wait.js" data-entry="$1"></script>').replace("</head>", `${scripts}</head>`),

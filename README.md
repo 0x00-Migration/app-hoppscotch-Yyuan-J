@@ -2,7 +2,7 @@
 
 中文 | [English](README.en.md)
 
-> 状态：迁移完成，待主办方验收。用 acdev 1.2.3 打包通过（`acdev check`、`acdev build`），14 个端到端测试在真实运行时里连续跑两遍，全部通过（见「端到端测试」）。
+> 状态：迁移完成，待主办方验收。用 acdev 1.2.3 打包通过（`acdev check`、`acdev build`），15 个端到端测试在真实运行时里连续跑两遍，全部通过（见「端到端测试」）。
 
 把 [Hoppscotch](https://github.com/hoppscotch/hoppscotch)（开源的 Postman）做成 Dopame 应用：发 HTTP 和 GraphQL 请求，存进集合，用环境变量，建团队工作区，起 Mock 服务器，看历史。登录、数据库和后端都在应用自己里面，数据存在这台电脑上，不用联网，不用装 PostgreSQL、Docker 或别的服务。
 
@@ -31,7 +31,7 @@ acdev install        # 装进 Dopame OS
 - 左边「集合」里新建集合、保存请求；中间写地址点「发送」；右边看响应。
 - 左上角工作区菜单可以建团队，团队有自己的集合和环境。
 - 右下角「工具箱 Toolbox」里有四个本应用新加的功能（见下面「新功能」）。
-- 对 Dopame 里的总管（系统 agent）说话也行，它能调用 12 个 action（见「总管能调用」）。
+- 对 Dopame 里的总管（系统 agent）说话也行，它能调用 14 个 action（见「总管能调用」）。
 
 ## 五个核心功能和验证步骤
 
@@ -66,9 +66,28 @@ acdev install        # 装进 Dopame OS
 4. **定时监控 Monitors**：每隔 N 秒（最少 5 秒）由后端自己发一次请求，记录是否正常、状态码、耗时和可用率；面板关了也继续；存在应用数据目录的 `monitors.json`，应用重启后继续。可以「立即检查」和「删除」。
    - 验证：加一个监控，地址用本地回显，间隔 5 秒 → 不用点任何东西，几十秒后可用率后面的次数在增加；地址换成 `?status=500` 的显示 `异常 DOWN`。
 
+## 截图
+
+主界面（登录后）、集合和请求、发出请求后的响应，1280x800 和 800x600 两种窗口大小；下面是工具箱的四个功能（每个功能在 1280x800 和 800x600 下各一张）。图都是在 `acdev test` 的本地运行时里截的。
+
+![登录后的主界面](docs/screenshots/main-signed-in-1280x800.png)
+
+![集合和请求](docs/screenshots/main-collections-1280x800.png)
+
+![发请求，看响应](docs/screenshots/main-request-response-1280x800.png)
+
+![800x600 的小窗口](docs/screenshots/main-request-response-800x600.png)
+
+| 工具箱 | 1280x800 | 800x600 |
+|---|---|---|
+| 本地回显 | ![本地回显](docs/screenshots/toolbox-echo-filled-1280x800-v3.png) | ![本地回显 800x600](docs/screenshots/toolbox-echo-filled-800x600-v3.png) |
+| 导出和导入 | ![导出和导入](docs/screenshots/toolbox-export-filled-1280x800-v2.png) | ![导出和导入 800x600](docs/screenshots/toolbox-export-filled-800x600-v2.png) |
+| 重复运行 | ![重复运行](docs/screenshots/toolbox-runner-filled-1280x800-v2.png) | ![重复运行 800x600](docs/screenshots/toolbox-runner-filled-800x600-v2.png) |
+| 定时监控 | ![定时监控](docs/screenshots/toolbox-monitors-filled-1280x800-v2.png) | ![定时监控 800x600](docs/screenshots/toolbox-monitors-filled-800x600-v2.png) |
+
 ## 总管能调用（actions）
 
-`acde.config.jsonc` 里声明了 12 个 action，页面用 `acde:actions` 回答（`src/page/actions.js`）。每个动作做的事和在窗口里做一样：通过窗口自己用的后端接口，所以窗口里立刻看到结果，不用刷新。还没登录时，action 会自己用本机账号登录。`team` 参数是团队工作区的名字或 id；不写就是个人工作区。
+`acde.config.jsonc` 里声明了 14 个 action，页面用 `acde:actions` 回答（`src/page/actions.js`）。每个动作做的事和在窗口里做一样：通过窗口自己用的后端接口，所以窗口里立刻看到结果，不用刷新。还没登录时，action 会自己用本机账号登录。`team` 参数是团队工作区的名字或 id；不写就是个人工作区。
 
 | action | 做什么 | 只读 | 会删改数据 | 参数 |
 |---|---|---|---|---|
@@ -83,9 +102,11 @@ acdev install        # 装进 Dopame OS
 | `switch_workspace` | 让窗口显示某个工作区（点工作区菜单） | 否 | 否 | `name`（`personal` 或团队名） |
 | `create_mock_server` | 给集合建 Mock 服务器，返回它的地址 | 否 | 否 | `name`、`collection`（必填）、`delayInMs`、`isPublic`、`team` |
 | `read_history` | 最近发出的请求：方法、地址、状态码、耗时、时间，新的在前 | 是 | 否 | `limit`（1 到 100，默认 20） |
+| `delete_collection` | 删除集合，连同里面的子集合、请求和这些集合上的 Mock 服务器。**删了就找不回来** | 否 | **是** | `collection`（必填，名字、路径 `Shop/Orders` 或 id）、`team` |
+| `delete_environment` | 删除环境和它的变量。**删了就找不回来** | 否 | **是** | `environment`（必填，名字或 id）、`team` |
 | `open_new_window` | 打开应用的第二个窗口（同工具箱里的「新窗口」按钮） | 否 | 否 | 无 |
 
-这 12 个 action 都不会删改已有的数据：新建类的只新增（`save_request` 同名也是再存一份，不覆盖），`send_request` 只多写一条历史，`switch_workspace` 只换窗口显示的工作区。所以没有 action 带 `"destructive": true`，都直接执行；带这个标记（「会删改数据：是」）的 action，Dopame 会先弹出系统确认框，由用户确认后才执行（FAQ Q22）。
+`delete_collection` 和 `delete_environment` 会删数据，在 `acde.config.jsonc` 里带 `"destructive": true`：Dopame 会先弹出系统确认框，用户确认后才执行（FAQ Q22）。其余 12 个都不会删改已有的数据：新建类的只新增（`save_request` 同名也是再存一份，不覆盖），`send_request` 只多写一条历史，`switch_workspace` 只换窗口显示的工作区，所以直接执行。名字对不上时，删除类动作和其他动作一样返回 `invalid_args` 并列出有哪些可选，不会删到别的东西。
 
 名字对不上时返回 `invalid_args`，并列出有哪些可选（例如 `no collection Nope: must be one of ...`）。
 
@@ -112,7 +133,9 @@ acdev install        # 装进 Dopame OS
 | 15 | `switch_workspace` | 3. 切到团队 | `{"name":"Backend team"}` | `current` 是 `Backend team`；窗口的工作区按钮变成 `Backend team`，集合里能看到 `Team API` |
 | 16 | `switch_workspace` | 3. 切回个人 | `{"name":"personal"}` | `current` 是个人工作区（界面上叫「个人工作区」）；窗口里看不到 `Team API` |
 | 17 | `switch_workspace` | 出错时 | `{"name":"Nowhere"}` | 错误 `invalid_args`，说明里写 `must be one of personal, Backend team` |
-| 18 | `open_new_window` | 两个窗口（核心功能 1、2） | `{}` | 在 Dopame 里打开第二个窗口；`acdev test` 的单应用会话开不了，回答是带原因的错误（`apps.open is not supported in this session`），不是「forbidden」 |
+| 18 | `delete_environment`（会删数据） | 5. 环境变量 | `{"environment":"Staging"}`；先试 `{"environment":"Nope"}` | `Nope` 返回 `invalid_args`，说明里写 `must be one of Staging`；`Staging` 的结果 `deleted.environment` 是 `Staging`；再 `list_environments`，`environments` 是 `[]` |
+| 19 | `delete_collection`（会删数据） | 2. 集合和请求 | `{"collection":"Shop API"}` | `deleted.collection` 是 `Shop API`，`deleted.requests` 是 `1`；`list_collections` 的 `collectionCount` 是 `0`；窗口左边「集合」里 `Shop API` 不用刷新就消失 |
+| 20 | `open_new_window` | 两个窗口（核心功能 1、2） | `{}` | 在 Dopame 里打开第二个窗口；`acdev test` 的单应用会话开不了，回答是带原因的错误（`apps.open is not supported in this session`），不是「forbidden」 |
 
 核心功能 1（本机登录）和 5 里的「退出再登录」没有 action，要在界面里点；`e2e/app.e2e.ts` 覆盖了它们。
 
@@ -121,6 +144,7 @@ acdev install        # 装进 Dopame OS
 总管按页面语义树里的角色和名字操作界面，不用像素坐标（界面语言跟随系统，括号里是英文界面的名字）：
 
 - 登录：右上角 **登录**（Login）是按钮，点开后 **在这台电脑上登录**（Continue on this computer）。补丁 0005 修好了按钮名字：`@hoppscotch/ui` 的链接按钮原来写死 `aria-label="button"`，现在名字取自它的文字。
+- 控件名字：主界面上很多图标按钮原来只有提示文字，没有名字。`src/page/a11y.js` 把提示文字写成它的 `aria-label`（页面里每个有提示文字却没名字的按钮、链接、输入框），已有名字的不动，页面的样子和用法不变。`e2e/a11y.e2e.ts` 登录后扫一遍主界面，有看得见却没名字（或名字只是 `button`）的控件就失败。
 - 工作区：左上角的工作区按钮名字是当前工作区（**个人工作区** Personal Workspace，或团队名）；点开后菜单项是 `menuitem`，有 **创建新工作区**（Create new workspace）、个人工作区、每个团队；新建对话框是 `dialog`，里面是文本框。
 - 集合和请求：**新建**（New）按钮建集合，对话框里的文本框填名字；请求地址栏是名字为「输入 URL」（Enter a URL）的文本框，**发送**（Send）是按钮。
 - 左边的 **历史**（History）、**环境**（Environments）等是按钮。
@@ -139,7 +163,8 @@ acdev install        # 装进 Dopame OS
 | 数据库 | `src/db.js` + `migrations/` | PGlite（WebAssembly 版 PostgreSQL，带 pg_trgm），数据在应用数据目录的 `pgdata/`；启动时执行 upstream 的 22 个 Prisma 迁移；用内存里的连接，不开端口 |
 | 请求中转 | `src/proxy.js` | proxyscotch 协议的中转：页面把请求交给后端发，绕过 CORS；发给应用自己地址（Mock 服务器、本地回显）的请求走应用的套接字 |
 | 工具箱后端 | `src/tools.js` | 本地回显、定时监控 |
-| 总管 action | `src/page/actions.js` → `web/dopame-actions.js` | 12 个 action |
+| 总管 action | `src/page/actions.js` → `web/dopame-actions.js` | 14 个 action |
+| 控件命名 | `src/page/a11y.js` → `web/dopame-a11y.js` | 给只有提示文字的图标按钮补 `aria-label`（见「总管能操作」） |
 | 工具箱界面 | `src/page/toolbox.js` → `web/dopame-toolbox.js` | 四个新功能的面板 |
 
 ### 补丁（`patches/`，按顺序打在 `upstream/` 上，提交格式 conventional commits）
@@ -177,14 +202,15 @@ bun scripts/build.mjs
 
 ## 端到端测试
 
-`e2e/` 里 14 个测试，在真实运行时里跑（`acdev test`），每个测试都从空的数据目录开始，所以每个也覆盖了第一次启动：
+`e2e/` 里 15 个测试，在真实运行时里跑（`acdev test`），每个测试都从空的数据目录开始，所以每个也覆盖了第一次启动：
 
 | 文件 | 测试 |
 |---|---|
 | `app.e2e.ts` | 1 到 5：五个核心功能 |
 | `actions.e2e.ts` | 还没登录就能调用并发请求；建集合、存请求、建环境、建 Mock、读历史，窗口里立刻看到；建团队、切换工作区、团队里的集合和环境 |
 | `features.e2e.ts` | 本地回显；导出再导入；重复运行；定时监控 |
-| `readme-actions.e2e.ts` | 动作表：按「每个动作怎么测」一步步调用 18 步，每步结果都和表里写的一样；另有一个测试点工具箱的「新窗口」按钮，不报 forbidden |
+| `a11y.e2e.ts` | 登录后主界面上每个看得见的按钮、链接、输入框都有名字，没有叫 `button` 的 |
+| `readme-actions.e2e.ts` | 动作表：按「每个动作怎么测」一步步调用 20 步，每步结果都和表里写的一样；另有一个测试点工具箱的「新窗口」按钮，不报 forbidden |
 
 ```sh
 acdev test

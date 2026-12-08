@@ -37,7 +37,9 @@ const nameThem = () => {
 		if (!hasName(el)) {
 			const text = plain(el._tippy?.props?.content);
 			if (text) {
-				el.setAttribute("aria-label", text);
+				// The "+" that opens a request tab has the tooltip "New", the same as the text button that
+				// makes a collection; name it for what it does so the two can be told apart.
+				el.setAttribute("aria-label", text === "New" ? "New tab" : text);
 				el.setAttribute("data-dopame-label", "");
 			}
 		}
