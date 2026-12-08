@@ -2,7 +2,7 @@
 
 中文 | [English](README.en.md)
 
-> 状态：迁移完成，待主办方验收。2026-12-09，代码提交 a263a2d：用 acdev 1.2.3 打包通过（`acdev check`、`acdev build`），15 个端到端测试在真实运行时里连续跑两遍，两遍都是 15 个通过、0 个失败（见「端到端测试」）。
+> 状态：迁移完成，待主办方验收。2026-12-09，代码提交 be7f820：用 acdev 1.2.3-ces.7 打包通过（`acdev check`、`acdev build`），15 个端到端测试在真实运行时里连续跑两遍，两遍都是 15 个通过、0 个失败（见「端到端测试」）。
 
 把 [Hoppscotch](https://github.com/hoppscotch/hoppscotch)（开源的 Postman）做成 Dopame 应用：发 HTTP 和 GraphQL 请求，存进集合，用环境变量，建团队工作区，起 Mock 服务器，看历史。登录、数据库和后端都在应用自己里面，数据存在这台电脑上，不用联网，不用装 PostgreSQL、Docker 或别的服务。
 

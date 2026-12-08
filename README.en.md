@@ -2,7 +2,7 @@
 
 [中文](README.md) | English
 
-> Status: migration finished, waiting for the organizers' review. 2026-12-09, code commit a263a2d: it packages with acdev 1.2.3 (`acdev check`, `acdev build`), and the 15 end-to-end tests run twice in a row in the real runtime, 15 passed and 0 failed both times (see "End-to-end tests").
+> Status: migration finished, waiting for the organizers' review. 2026-12-09, code commit be7f820: it packages with acdev 1.2.3-ces.7 (`acdev check`, `acdev build`), and the 15 end-to-end tests run twice in a row in the real runtime, 15 passed and 0 failed both times (see "End-to-end tests").
 
 [Hoppscotch](https://github.com/hoppscotch/hoppscotch) (an open-source Postman) as a Dopame app: send HTTP and GraphQL requests, keep them in collections, use environment variables, make team workspaces, run mock servers, read the history. Sign-in, database and backend are inside the app, and the data stays on this computer: no network, no PostgreSQL, no Docker, no other service to install.
 
